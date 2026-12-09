@@ -30,7 +30,7 @@ export const systemMonitorSettings = {
 		key: "monitor.pollRate",
 		label: "monitor.pollRate.label",
 		description: "monitor.pollRate.desc",
-		default: 2,
+		default: 1,
 	},
 } as const satisfies Record<string, SettingDef<boolean | number>>;
 

@@ -47,7 +47,7 @@ export const musicSettings = {
 		key: "music.autoExpand.label",
 		label: "music.autoExpand.label",
 		description: "music.autoExpand.desc",
-		default: true,
+		default: false,
 	} satisfies SettingDef<boolean>,
 	visualizer: {
 		key: "music.visualizer.label",

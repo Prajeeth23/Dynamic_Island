@@ -2,13 +2,22 @@
 export interface MonitorState {
 	/** Percent. */
 	cpu: number | null;
+	cpuFreqGhz?: number | null;
 	gpu: number | null;
+	gpuEngine?: string | null;
+	gpuVramUsed?: number | null;
 	/** Bytes. */
 	memoryUsed: number | null;
 	memoryTotal: number | null;
+	memoryAvailable?: number | null;
 	/** Bytes per second. */
 	down: number | null;
 	up: number | null;
+	diskRead?: number | null;
+	diskWrite?: number | null;
+	diskActive?: number | null;
+	processes?: number | null;
+	uptimeSecs?: number | null;
 	/** Oldest first, one value per second (percentages, bytes/s for the network). */
 	history: { cpu: number[]; memory: number[]; gpu: number[]; down: number[]; up: number[] };
 	/** Logical processors. */

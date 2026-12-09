@@ -5,11 +5,20 @@ const history = Object.fromEntries(KEYS.map((k) => [k, [] as number[]])) as Reco
 
 const state = provider("monitor", {
 	cpu: 0,
+	cpuFreqGhz: 3.85,
 	gpu: 0,
+	gpuEngine: "3D",
+	gpuVramUsed: 2.6 * 1024 ** 3,
 	memoryUsed: 10.4 * 1024 ** 3,
 	memoryTotal: 16 * 1024 ** 3,
+	memoryAvailable: 5.6 * 1024 ** 3,
 	down: 0,
 	up: 0,
+	diskRead: 420_000,
+	diskWrite: 185_000,
+	diskActive: 4,
+	processes: 184,
+	uptimeSecs: 14_820,
 	history: { ...history },
 	cores: 16,
 });

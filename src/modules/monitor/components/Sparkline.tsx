@@ -39,17 +39,33 @@ function pointsToSplinePath(pts: Point[], h: number): string {
  * The last minute as an organic, fluid Catmull-Rom spline curve with a luminous feather gradient
  * and live active telemetry endpoint dot.
  */
-export function Sparkline({ values, color, max }: { values: number[]; color: string; max?: number }) {
+export function Sparkline({
+	values,
+	color,
+	max,
+	secondaryValues,
+	secondaryColor,
+}: {
+	values: number[];
+	color: string;
+	max?: number;
+	secondaryValues?: number[];
+	secondaryColor?: string;
+}) {
 	const id = useId();
 	const w = 120;
 	const h = 34;
-	const top = max ?? Math.max(1, ...values) * 1.15;
-	const offset = POINTS - values.length;
-	const pts: Point[] = values.map((v, i) => {
-		const x = ((offset + i) / (POINTS - 1)) * w;
-		const y = h - (Math.min(Math.max(v, 0), top) / top) * (h - 8) - 4;
-		return { x, y };
-	});
+	const top = max ?? Math.max(1, ...values, ...(secondaryValues ?? [])) * 1.15;
+	const toPoints = (series: number[]): Point[] => {
+		const offset = POINTS - series.length;
+		return series.map((v, i) => {
+			const x = ((offset + i) / (POINTS - 1)) * w;
+			const y = h - (Math.min(Math.max(v, 0), top) / top) * (h - 8) - 4;
+			return { x, y };
+		});
+	};
+	const pts = toPoints(values);
+	const secondaryPts = secondaryValues && secondaryColor ? toPoints(secondaryValues) : [];
 
 	if (pts.length < 2) {
 		return (
@@ -63,6 +79,7 @@ export function Sparkline({ values, color, max }: { values: number[]; color: str
 	}
 
 	const splineD = pointsToSplinePath(pts, h);
+	const secondaryD = secondaryPts.length >= 2 ? pointsToSplinePath(secondaryPts, h) : "";
 	const first = pts[0];
 	const last = pts[pts.length - 1];
 	const areaD = `${splineD} L ${last.x.toFixed(1)},${h} L ${first.x.toFixed(1)},${h} Z`;
@@ -85,6 +102,18 @@ export function Sparkline({ values, color, max }: { values: number[]; color: str
 				</filter>
 			</defs>
 			<path d={areaD} fill={`url(#${id})`} />
+			{secondaryD && secondaryColor && (
+				<path
+					d={secondaryD}
+					fill="none"
+					stroke={secondaryColor}
+					strokeWidth="1.25"
+					strokeOpacity="0.75"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+					vectorEffect="non-scaling-stroke"
+				/>
+			)}
 			<path
 				d={splineD}
 				fill="none"

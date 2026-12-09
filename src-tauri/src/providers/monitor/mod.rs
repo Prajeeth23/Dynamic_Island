@@ -52,20 +52,44 @@ const VIRTUAL_ADAPTERS: &[&str] = &[
     "vpn",
     "bluetooth",
     "kernel debug",
+    "wi-fi direct",
+    "wfp",
+    "qos",
+    "filter",
+    "npcap",
+    "tailscale",
+    "zerotier",
+    "wsl",
+    "docker",
+    "vmware",
+    "virtualbox",
+    "hyper-v",
+    "ras async",
 ];
+/// Refresh wildcard PDH queries periodically so newly started GPU processes
+/// and hot-plugged network adapters are always discovered.
+const REFRESH_EVERY: u32 = 30;
 /// Not an app you could close.
 const NOT_APPS: &[&str] = &["_total", "idle", "memory compression"];
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Sample {
     /// Percent.
     cpu: Option<f32>,
+    cpu_freq_ghz: Option<f32>,
     gpu: Option<f32>,
+    gpu_engine: Option<String>,
+    gpu_vram_used: Option<u64>,
     /// Bytes used, total.
     memory: Option<(u64, u64)>,
     /// Bytes per second.
     down: Option<f64>,
     up: Option<f64>,
+    disk_read: Option<f64>,
+    disk_write: Option<f64>,
+    disk_active: Option<f32>,
+    processes: Option<u32>,
+    uptime_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
@@ -82,11 +106,20 @@ struct History {
 #[serde(rename_all = "camelCase")]
 struct MonitorState {
     cpu: Option<f32>,
+    cpu_freq_ghz: Option<f32>,
     gpu: Option<f32>,
+    gpu_engine: Option<String>,
+    gpu_vram_used: Option<u64>,
     memory_used: Option<u64>,
     memory_total: Option<u64>,
+    memory_available: Option<u64>,
     down: Option<f64>,
     up: Option<f64>,
+    disk_read: Option<f64>,
+    disk_write: Option<f64>,
+    disk_active: Option<f32>,
+    processes: Option<u32>,
+    uptime_secs: Option<u64>,
     /// Oldest first, one value per second.
     history: History,
     cores: usize,
@@ -95,9 +128,17 @@ struct MonitorState {
 struct Sampler {
     query: Query,
     cpu: Option<Counter>,
+    cpu_base_mhz: Option<Counter>,
+    cpu_perf_pct: Option<Counter>,
     gpu: Option<Counter>,
+    gpu_vram: Option<Counter>,
     down: Option<Counter>,
     up: Option<Counter>,
+    disk_read: Option<Counter>,
+    disk_write: Option<Counter>,
+    disk_active: Option<Counter>,
+    processes: Option<Counter>,
+    uptime: Option<Counter>,
 }
 
 impl Sampler {
@@ -107,41 +148,100 @@ impl Sampler {
         let cpu = query
             .add(r"\Processor Information(_Total)\% Processor Utility")
             .or_else(|| query.add(r"\Processor(_Total)\% Processor Time"));
+        let cpu_base_mhz = query.add(r"\Processor Information(_Total)\Processor Frequency");
+        let cpu_perf_pct = query.add(r"\Processor Information(_Total)\% Processor Performance");
         let gpu = query.add(r"\GPU Engine(*)\Utilization Percentage");
+        let gpu_vram = query.add(r"\GPU Adapter Memory(*)\Dedicated Usage");
         let down = query.add(r"\Network Interface(*)\Bytes Received/sec");
         let up = query.add(r"\Network Interface(*)\Bytes Sent/sec");
+        let disk_read = query.add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
+        let disk_write = query.add(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
+        let disk_active = query.add(r"\PhysicalDisk(_Total)\% Disk Time");
+        let processes = query.add(r"\System\Processes");
+        let uptime = query.add(r"\System\System Up Time");
         query.collect();
         Some(Sampler {
             query,
             cpu,
+            cpu_base_mhz,
+            cpu_perf_pct,
             gpu,
+            gpu_vram,
             down,
             up,
+            disk_read,
+            disk_write,
+            disk_active,
+            processes,
+            uptime,
         })
     }
 
     fn sample(&self) -> Sample {
         self.query.collect();
+        let gpu = self.gpu.as_ref().and_then(|c| gpu_usage(&c.values()));
         Sample {
             cpu: self
                 .cpu
                 .as_ref()
                 .and_then(Counter::value)
                 .map(|v| round(v.clamp(0.0, 100.0))),
-            gpu: self
-                .gpu
-                .as_ref()
-                .and_then(|c| gpu_usage(&c.values()))
-                .map(round),
+            cpu_freq_ghz: cpu_freq_ghz(
+                self.cpu_base_mhz.as_ref().and_then(Counter::value),
+                self.cpu_perf_pct.as_ref().and_then(Counter::value),
+            ),
+            gpu: gpu.as_ref().map(|(u, _)| round(*u)),
+            gpu_engine: gpu.and_then(|(_, e)| e),
+            gpu_vram_used: self.gpu_vram.as_ref().and_then(|c| vram_total(&c.values())),
             memory: memory(),
             down: self.down.as_ref().map(|c| network_total(&c.values())),
             up: self.up.as_ref().map(|c| network_total(&c.values())),
+            disk_read: self
+                .disk_read
+                .as_ref()
+                .and_then(Counter::value)
+                .map(|v| v.max(0.0)),
+            disk_write: self
+                .disk_write
+                .as_ref()
+                .and_then(Counter::value)
+                .map(|v| v.max(0.0)),
+            disk_active: self
+                .disk_active
+                .as_ref()
+                .and_then(Counter::value)
+                .map(|v| round(v.clamp(0.0, 100.0))),
+            processes: self
+                .processes
+                .as_ref()
+                .and_then(Counter::value)
+                .filter(|v| *v >= 0.0)
+                .map(|v| v.round() as u32),
+            uptime_secs: self
+                .uptime
+                .as_ref()
+                .and_then(Counter::value)
+                .filter(|v| *v >= 0.0)
+                .map(|v| v as u64),
         }
     }
 }
 
 fn round(v: f64) -> f32 {
     ((v * 10.0).round() / 10.0) as f32
+}
+
+fn round2(v: f64) -> f32 {
+    ((v * 100.0).round() / 100.0) as f32
+}
+
+fn cpu_freq_ghz(base_mhz: Option<f64>, perf_pct: Option<f64>) -> Option<f32> {
+    let base = base_mhz.filter(|v| *v > 0.0)?;
+    let effective_mhz = match perf_pct.filter(|v| *v > 0.0) {
+        Some(perf) => base * (perf / 100.0),
+        None => base,
+    };
+    Some(round2(effective_mhz / 1000.0))
 }
 
 fn memory() -> Option<(u64, u64)> {
@@ -156,9 +256,22 @@ fn memory() -> Option<(u64, u64)> {
     ))
 }
 
+fn engine_label(engine_key: &str) -> Option<String> {
+    let raw = engine_key.split("_engtype_").nth(1)?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let label = match raw {
+        "VideoDecode" | "VideoProcessing" => "Video",
+        "VideoEncode" => "Encode",
+        other => other,
+    };
+    Some(label.to_string())
+}
+
 /// Like Task Manager: each engine (3D, copy, video…) sums its processes'
 /// share, and the GPU is as busy as its busiest engine.
-fn gpu_usage(instances: &[(String, f64)]) -> Option<f64> {
+fn gpu_usage(instances: &[(String, f64)]) -> Option<(f64, Option<String>)> {
     if instances.is_empty() {
         return None;
     }
@@ -168,9 +281,35 @@ fn gpu_usage(instances: &[(String, f64)]) -> Option<f64> {
         let engine = name
             .split_once("_luid_")
             .map_or(name.as_str(), |(_, rest)| rest);
-        *engines.entry(engine).or_default() += value;
+        *engines.entry(engine).or_default() += value.max(0.0);
     }
-    Some(engines.into_values().fold(0.0, f64::max).min(100.0))
+    let (busiest_key, max_util) = engines
+        .into_iter()
+        .max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let clamped = max_util.clamp(0.0, 100.0);
+    let label = if clamped >= 0.5 {
+        engine_label(busiest_key)
+    } else {
+        None
+    };
+    Some((clamped, label))
+}
+
+fn vram_total(instances: &[(String, f64)]) -> Option<u64> {
+    if instances.is_empty() {
+        return None;
+    }
+    let total: f64 = instances.iter().map(|(_, v)| v.max(0.0)).sum();
+    Some(total.round() as u64)
+}
+
+fn poll_interval_ms(raw: Option<u64>) -> u64 {
+    match raw {
+        None => 1000,
+        // Settings stores seconds (`1`, `2`, `3`, `5`), while legacy values may be milliseconds.
+        Some(v) if v <= 30 => v.saturating_mul(1000).clamp(500, 5000),
+        Some(v) => v.clamp(500, 5000),
+    }
 }
 
 fn network_total(instances: &[(String, f64)]) -> f64 {
@@ -353,15 +492,24 @@ impl Ctx {
 }
 
 fn snapshot(history: &VecDeque<Sample>, cores: usize) -> MonitorState {
-    let last = history.back().copied().unwrap_or_default();
+    let last = history.back().cloned().unwrap_or_default();
     let percent = |(used, total): (u64, u64)| round(used as f64 * 100.0 / total.max(1) as f64);
     MonitorState {
         cpu: last.cpu,
+        cpu_freq_ghz: last.cpu_freq_ghz,
         gpu: last.gpu,
+        gpu_engine: last.gpu_engine,
+        gpu_vram_used: last.gpu_vram_used,
         memory_used: last.memory.map(|m| m.0),
         memory_total: last.memory.map(|m| m.1),
+        memory_available: last.memory.map(|(used, total)| total.saturating_sub(used)),
         down: last.down,
         up: last.up,
+        disk_read: last.disk_read,
+        disk_write: last.disk_write,
+        disk_active: last.disk_active,
+        processes: last.processes,
+        uptime_secs: last.uptime_secs,
         history: History {
             cpu: history.iter().map(|s| s.cpu.unwrap_or(0.0)).collect(),
             memory: history
@@ -381,28 +529,44 @@ fn run(ctx: Arc<Ctx>) {
         .map(|n| n.get())
         .unwrap_or(1);
     let mut sampler: Option<Sampler> = None;
+    let mut standby: Option<Sampler> = None;
+    let mut ticks: u32 = 0;
     let mut history: VecDeque<Sample> = VecDeque::with_capacity(HISTORY);
     let (mut cpu_watch, mut memory_watch) = (Watch::default(), Watch::default());
     loop {
-        let poll_ms = ctx
+        let raw_poll = ctx
             .hub
             .app()
             .try_state::<Settings>()
             .and_then(|s| s.get("monitor.pollRate"))
-            .and_then(|v| v.as_u64())
-            .unwrap_or(1000)
-            .clamp(500, 5000);
+            .and_then(|v| v.as_u64());
+        let poll_ms = poll_interval_ms(raw_poll);
         std::thread::sleep(Duration::from_millis(poll_ms));
         if !ctx.setting(ENABLED_KEY, true) {
             sampler = None;
+            standby = None;
+            ticks = 0;
             history.clear();
             continue;
         }
         if sampler.is_none() {
             sampler = Sampler::open();
+            ticks = 0;
+        }
+        // Swap to the warmed-up standby query every REFRESH_EVERY ticks so newly
+        // started GPU processes and network adapters are discovered with zero gaps.
+        if ticks >= REFRESH_EVERY
+            && let Some(fresh) = standby.take()
+        {
+            sampler = Some(fresh);
+            ticks = 0;
         }
         let Some(s) = sampler.as_ref() else { continue };
         let sample = s.sample();
+        ticks = ticks.saturating_add(1);
+        if ticks + 1 >= REFRESH_EVERY && standby.is_none() {
+            standby = Sampler::open();
+        }
         if history.len() == HISTORY {
             history.pop_front();
         }
@@ -504,16 +668,23 @@ mod tests {
         let engines = named(&[
             ("pid_10_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 30.0),
             ("pid_22_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 25.0),
-            ("pid_10_luid_0x0_0x1_phys_0_eng_3_engtype_VideoDecode", 40.0),
+            (
+                "pid_10_luid_0x0_0x1_phys_0_eng_3_engtype_VideoDecode",
+                40.0,
+            ),
         ]);
-        assert_eq!(gpu_usage(&engines), Some(55.0));
+        assert_eq!(gpu_usage(&engines), Some((55.0, Some("3D".to_string()))));
         assert_eq!(gpu_usage(&[]), None);
         assert_eq!(
             gpu_usage(&named(&[
-                ("pid_1_luid_a_eng_0", 70.0),
-                ("pid_2_luid_a_eng_0", 60.0)
+                ("pid_1_luid_a_eng_0_engtype_VideoDecode", 70.0),
+                ("pid_2_luid_a_eng_0_engtype_VideoDecode", 60.0)
             ])),
-            Some(100.0)
+            Some((100.0, Some("Video".to_string())))
+        );
+        assert_eq!(
+            gpu_usage(&named(&[("pid_1_luid_a_eng_0_engtype_3D", 0.1)])),
+            Some((0.1, None))
         );
     }
 
@@ -524,8 +695,42 @@ mod tests {
             ("Intel[R] Wi-Fi 6 AX201 160MHz", 500.0),
             ("Hyper-V Virtual Ethernet Adapter", 9999.0),
             ("WAN Miniport [IP]", 9999.0),
+            ("Tailscale Tunnel", 9999.0),
+            ("Microsoft Wi-Fi Direct Virtual Adapter", 9999.0),
+            ("vEthernet (WSL)", 9999.0),
         ]);
         assert_eq!(network_total(&adapters), 1500.0);
+    }
+
+    #[test]
+    fn poll_interval_accepts_seconds_and_legacy_ms() {
+        assert_eq!(poll_interval_ms(None), 1000);
+        assert_eq!(poll_interval_ms(Some(1)), 1000);
+        assert_eq!(poll_interval_ms(Some(2)), 2000);
+        assert_eq!(poll_interval_ms(Some(5)), 5000);
+        assert_eq!(poll_interval_ms(Some(10)), 5000);
+        assert_eq!(poll_interval_ms(Some(500)), 500);
+        assert_eq!(poll_interval_ms(Some(1500)), 1500);
+    }
+
+    #[test]
+    fn cpu_frequency_combines_base_and_performance() {
+        assert_eq!(cpu_freq_ghz(Some(3200.0), Some(125.0)), Some(4.0));
+        assert_eq!(cpu_freq_ghz(Some(2400.0), None), Some(2.4));
+        assert_eq!(cpu_freq_ghz(Some(0.0), Some(100.0)), None);
+        assert_eq!(cpu_freq_ghz(None, Some(100.0)), None);
+    }
+
+    #[test]
+    fn vram_sums_positive_adapter_usage() {
+        assert_eq!(vram_total(&[]), None);
+        assert_eq!(
+            vram_total(&named(&[
+                ("luid_0x0_phys_0", 1_500_000_000.0),
+                ("luid_0x0_phys_1", 500_000_000.0),
+            ])),
+            Some(2_000_000_000)
+        );
     }
 
     #[test]

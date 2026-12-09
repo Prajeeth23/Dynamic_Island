@@ -10,9 +10,15 @@ use windows::core::{HSTRING, PCWSTR};
 
 const PDH_MORE_DATA: u32 = 0x8000_07D2;
 const OK: u32 = 0;
+const PDH_CSTATUS_VALID_DATA: u32 = 0;
+const PDH_CSTATUS_NEW_DATA: u32 = 1;
 const PDH_FMT_NOCAP100: u32 = 0x8000;
 /// Doubles, and percentages over 100 kept (CPU utility goes above it with turbo).
 const FORMAT: PDH_FMT = PDH_FMT(PDH_FMT_DOUBLE.0 | PDH_FMT_NOCAP100);
+
+fn is_valid_cstatus(status: u32) -> bool {
+    status == PDH_CSTATUS_VALID_DATA || status == PDH_CSTATUS_NEW_DATA
+}
 
 pub struct Query(PDH_HQUERY);
 
@@ -51,7 +57,11 @@ impl Counter {
     pub fn value(&self) -> Option<f64> {
         let mut value = PDH_FMT_COUNTERVALUE::default();
         let status = unsafe { PdhGetFormattedCounterValue(self.0, FORMAT, None, &mut value) };
-        (status == OK && value.CStatus == OK).then_some(unsafe { value.Anonymous.doubleValue })
+        if status != OK || !is_valid_cstatus(value.CStatus) {
+            return None;
+        }
+        let v = unsafe { value.Anonymous.doubleValue };
+        v.is_finite().then_some(v)
     }
 
     /// Every instance of a wildcard counter (`\Process(*)\…`), by name.
@@ -75,11 +85,27 @@ impl Counter {
         let items = unsafe { std::slice::from_raw_parts(items, count as usize) };
         items
             .iter()
-            .filter(|i| i.FmtValue.CStatus == OK)
+            .filter(|i| is_valid_cstatus(i.FmtValue.CStatus))
             .filter_map(|i| {
+                let v = unsafe { i.FmtValue.Anonymous.doubleValue };
+                if !v.is_finite() {
+                    return None;
+                }
                 let name = unsafe { i.szName.to_string() }.ok()?;
-                Some((name, unsafe { i.FmtValue.Anonymous.doubleValue }))
+                Some((name, v))
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_valid_cstatus;
+
+    #[test]
+    fn accepts_valid_and_new_data_cstatus() {
+        assert!(is_valid_cstatus(0));
+        assert!(is_valid_cstatus(1));
+        assert!(!is_valid_cstatus(0x8000_07D5));
     }
 }

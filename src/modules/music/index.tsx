@@ -11,8 +11,30 @@ import { MusicCompactLeft, MusicCompactRight, MusicIdleLeft, MusicIdleRight } fr
 import { MusicPanel } from "./components/MusicPanel";
 import { SpotifySettings } from "./components/SpotifySettings";
 import { useAccentColor } from "./hooks/useAccentColor";
-import { useMusic } from "./hooks/useMusic";
+import { type MusicState, useMusic } from "./hooks/useMusic";
 import { musicSettings, musicToggleSettings } from "./settings";
+
+const BROWSER_RE = /\b(chrome|msedge|edge|firefox|brave|opera|vivaldi|arc|waterfox|zen|browser)\b/i;
+const SHORT_FORM_RE = /\b(reel|reels|shorts|tiktok)\b/i;
+const SHORT_FORM_MAX_MS = 90_000;
+
+/**
+ * Computes the activity key used by `usePeek` to briefly pop open the music
+ * card on track changes. Returns `undefined` when auto-expand is off or when
+ * browser playback looks like short-form reels/shorts so scrolling feeds
+ * never spams popups.
+ */
+export function musicActivityKey(music: MusicState | undefined, autoExpand: boolean): string | undefined {
+	if (!autoExpand || !music?.playing || !music.title.trim()) return undefined;
+	const source = `${music.appId} ${music.appName}`;
+	const isBrowser = BROWSER_RE.test(source);
+	if (isBrowser) {
+		const isShortDuration = music.durationMs > 0 && music.durationMs < SHORT_FORM_MAX_MS;
+		const isShortMeta = SHORT_FORM_RE.test(`${music.title} ${music.artist} ${music.album}`);
+		if (isShortDuration || isShortMeta) return undefined;
+	}
+	return `${music.title}|${music.artist}`;
+}
 
 export const musicModule: IslandModule = {
 	id: "music",
@@ -44,7 +66,7 @@ export const musicModule: IslandModule = {
 					},
 			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} />,
 			expandedSize: { width: 560, height: 188 },
-			activityKey: autoExpand && music?.playing ? `${music.title}|${music.artist}` : undefined,
+			activityKey: musicActivityKey(music, autoExpand),
 		};
 	},
 };

@@ -83,7 +83,7 @@ export const pomodoroModule: IslandModule = {
 							width: 275,
 						}
 					: undefined,
-			ambient: showBubble ? <PomodoroBubble timer={timer} /> : undefined,
+			ambient: showBubble && (timer.running || timer.done) ? <PomodoroBubble timer={timer} /> : undefined,
 			expanded: (
 				<PomodoroPanel
 					timer={timer}

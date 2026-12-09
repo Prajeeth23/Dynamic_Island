@@ -1,4 +1,13 @@
-import { ActivityIcon, ArrowDownIcon, ArrowUpIcon, CpuIcon, LayersIcon, ZapIcon } from "lucide-react";
+import {
+	ActivityIcon,
+	ArrowDownIcon,
+	ArrowUpIcon,
+	ClockIcon,
+	CpuIcon,
+	HardDriveIcon,
+	LayersIcon,
+	ZapIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useEffect } from "react";
 import { providerAction } from "../../../core/bridge";
@@ -12,7 +21,7 @@ const GIB = 1024 ** 3;
 
 export function formatGb(bytes: number, locale: string) {
 	const gb = bytes / GIB;
-	return `${new Intl.NumberFormat(locale, { maximumFractionDigits: gb >= 10 ? 0 : 1 }).format(gb)} GB`;
+	return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(gb)} GB`;
 }
 
 export function formatRate(bytesPerSec: number, locale: string) {
@@ -24,6 +33,16 @@ export function formatRate(bytesPerSec: number, locale: string) {
 		u++;
 	}
 	return `${new Intl.NumberFormat(locale, { maximumFractionDigits: v >= 100 || u === 0 ? 0 : 1 }).format(v)} ${units[u]}`;
+}
+
+export function formatUptime(seconds: number): string {
+	const totalMins = Math.floor(seconds / 60);
+	const days = Math.floor(totalMins / 1440);
+	const hours = Math.floor((totalMins % 1440) / 60);
+	const mins = totalMins % 60;
+	if (days > 0) return `${days}d ${hours}h`;
+	if (hours > 0) return `${hours}h ${mins}m`;
+	return `${mins}m`;
 }
 
 interface TileProps {
@@ -60,73 +79,119 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 	const memColor = levelColor(memory ?? 0, isLight);
 	const gpuColor = levelColor(state.gpu ?? 0, isLight);
 	const netColor = isLight ? "#0284c7" : NETWORK_BLUE;
+	const uploadColor = isLight ? "#16a34a" : "#30D158";
+	const peakNet = Math.max(0, ...state.history.down, ...state.history.up);
+	const hasFooter =
+		state.diskRead != null || state.diskWrite != null || state.processes != null || state.uptimeSecs != null;
 
 	return (
-		<div className="grid h-full grid-cols-4 gap-2">
-			{/* CPU */}
-			<Tile
-				icon={<CpuIcon size={12} className="stroke-[2.2]" />}
-				label={t("monitor.cpu")}
-				badge={state.cores ? `${state.cores} Cores` : undefined}
-				value={state.cpu == null ? "—" : `${Math.round(state.cpu)}`}
-				unit={state.cpu == null ? undefined : "%"}
-				detail={t("monitor.threads", { n: state.cores })}
-				color={cpuColor}
-				chart={<Sparkline values={state.history.cpu} color={cpuColor} max={100} />}
-			/>
+		<div className="flex h-full flex-col gap-1.5">
+			<div className="grid min-h-0 flex-1 grid-cols-4 gap-2">
+				{/* CPU */}
+				<Tile
+					icon={<CpuIcon size={12} className="stroke-[2.2]" />}
+					label={t("monitor.cpu")}
+					badge={state.cpuFreqGhz != null ? `${state.cpuFreqGhz.toFixed(2)} GHz` : `${state.cores}T`}
+					value={state.cpu == null ? "—" : `${Math.round(state.cpu)}`}
+					unit={state.cpu == null ? undefined : "%"}
+					detail={t("monitor.threads", { n: state.cores })}
+					color={cpuColor}
+					chart={<Sparkline values={state.history.cpu} color={cpuColor} max={100} />}
+				/>
 
-			{/* Memory */}
-			<Tile
-				icon={<LayersIcon size={12} className="stroke-[2.2]" />}
-				label={t("monitor.memory")}
-				badge={state.memoryTotal ? `${Math.round(state.memoryTotal / GIB)} GB` : undefined}
-				value={memory == null ? "—" : `${Math.round(memory)}`}
-				unit={memory == null ? undefined : "%"}
-				detail={
-					state.memoryUsed != null && state.memoryTotal != null
-						? `${formatGb(state.memoryUsed, locale)} / ${formatGb(state.memoryTotal, locale)}`
-						: ""
-				}
-				color={memColor}
-				chart={<Sparkline values={state.history.memory} color={memColor} max={100} />}
-			/>
+				{/* Memory */}
+				<Tile
+					icon={<LayersIcon size={12} className="stroke-[2.2]" />}
+					label={t("monitor.memory")}
+					badge={
+						state.memoryAvailable != null
+							? `${formatGb(state.memoryAvailable, locale)} free`
+							: state.memoryTotal
+								? `${Math.round(state.memoryTotal / GIB)} GB`
+								: undefined
+					}
+					value={memory == null ? "—" : `${Math.round(memory)}`}
+					unit={memory == null ? undefined : "%"}
+					detail={
+						state.memoryUsed != null && state.memoryTotal != null
+							? `${formatGb(state.memoryUsed, locale)} / ${formatGb(state.memoryTotal, locale)}`
+							: ""
+					}
+					color={memColor}
+					chart={<Sparkline values={state.history.memory} color={memColor} max={100} />}
+				/>
 
-			{/* GPU */}
-			<Tile
-				icon={<ZapIcon size={12} className="stroke-[2.2]" />}
-				label={t("monitor.gpu")}
-				badge="Engine"
-				value={state.gpu == null ? "—" : `${Math.round(state.gpu)}`}
-				unit={state.gpu == null ? undefined : "%"}
-				detail={state.gpu == null ? t("monitor.unavailable") : "Discrete Core"}
-				color={gpuColor}
-				chart={<Sparkline values={state.history.gpu} color={gpuColor} max={100} />}
-			/>
+				{/* GPU */}
+				<Tile
+					icon={<ZapIcon size={12} className="stroke-[2.2]" />}
+					label={t("monitor.gpu")}
+					badge={state.gpuEngine || (state.gpu != null ? "Active" : undefined)}
+					value={state.gpu == null ? "—" : `${Math.round(state.gpu)}`}
+					unit={state.gpu == null ? undefined : "%"}
+					detail={
+						state.gpu == null
+							? t("monitor.unavailable")
+							: state.gpuVramUsed != null
+								? `${formatGb(state.gpuVramUsed, locale)} VRAM`
+								: "GPU"
+					}
+					color={gpuColor}
+					chart={<Sparkline values={state.history.gpu} color={gpuColor} max={100} />}
+				/>
 
-			{/* Network */}
-			<Tile
-				icon={<ActivityIcon size={12} className="stroke-[2.2]" />}
-				label={t("monitor.network")}
-				badge="Live"
-				color={netColor}
-				customContent={
-					<div className="flex flex-col gap-0.5 pt-0.5">
-						<div className="flex items-center gap-1.5">
-							<ArrowDownIcon size={12} className="stroke-[2.5] text-sky-400" />
-							<span className="text-[13px] font-semibold tracking-tight text-text tabular-nums">
-								{formatRate(state.down ?? 0, locale)}
-							</span>
+				{/* Network */}
+				<Tile
+					icon={<ActivityIcon size={12} className="stroke-[2.2]" />}
+					label={t("monitor.network")}
+					badge={peakNet > 0 ? `Peak ${formatRate(peakNet, locale)}` : "Idle"}
+					color={netColor}
+					customContent={
+						<div className="flex flex-col gap-0.5 pt-0.5">
+							<div className="flex items-center gap-1.5">
+								<ArrowDownIcon size={12} className="stroke-[2.5] text-sky-400" />
+								<span className="text-[13px] font-semibold tracking-tight text-text tabular-nums">
+									{formatRate(state.down ?? 0, locale)}
+								</span>
+							</div>
+							<div className="flex items-center gap-1.5">
+								<ArrowUpIcon size={11} className="stroke-[2.2] text-emerald-400" />
+								<span className="text-[11px] font-medium text-text-dim tabular-nums">
+									{formatRate(state.up ?? 0, locale)}
+								</span>
+							</div>
 						</div>
-						<div className="flex items-center gap-1.5">
-							<ArrowUpIcon size={11} className="stroke-[2] text-text-faint" />
-							<span className="text-[11px] font-medium text-text-dim tabular-nums">
-								{formatRate(state.up ?? 0, locale)}
-							</span>
-						</div>
+					}
+					chart={
+						<Sparkline
+							values={state.history.down}
+							color={netColor}
+							secondaryValues={state.history.up}
+							secondaryColor={uploadColor}
+						/>
+					}
+				/>
+			</div>
+
+			{hasFooter && (
+				<div className="flex items-center justify-between rounded-[11px] border border-hairline/70 bg-card/55 px-2.5 py-1 text-[10.5px] font-medium text-text-dim tabular-nums dark:border-white/[0.06] dark:bg-white/[0.025]">
+					<div className="flex items-center gap-1.5">
+						<HardDriveIcon size={11} className="text-text-faint" />
+						<span>
+							R {formatRate(state.diskRead ?? 0, locale)} · W {formatRate(state.diskWrite ?? 0, locale)}
+						</span>
+						{state.diskActive != null && <span className="text-text-faint">{Math.round(state.diskActive)}%</span>}
 					</div>
-				}
-				chart={<Sparkline values={state.history.down} color={netColor} />}
-			/>
+					<div className="flex items-center gap-3">
+						{state.processes != null && <span>{state.processes} procs</span>}
+						{state.uptimeSecs != null && (
+							<span className="flex items-center gap-1">
+								<ClockIcon size={11} className="text-text-faint" />
+								Up {formatUptime(state.uptimeSecs)}
+							</span>
+						)}
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }
