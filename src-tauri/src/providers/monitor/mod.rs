@@ -136,6 +136,7 @@ struct Sampler {
     up: Option<Counter>,
     disk_read: Option<Counter>,
     disk_write: Option<Counter>,
+    disk_idle: Option<Counter>,
     disk_active: Option<Counter>,
     processes: Option<Counter>,
     uptime: Option<Counter>,
@@ -156,6 +157,7 @@ impl Sampler {
         let up = query.add(r"\Network Interface(*)\Bytes Sent/sec");
         let disk_read = query.add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
         let disk_write = query.add(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
+        let disk_idle = query.add(r"\PhysicalDisk(_Total)\% Idle Time");
         let disk_active = query.add(r"\PhysicalDisk(_Total)\% Disk Time");
         let processes = query.add(r"\System\Processes");
         let uptime = query.add(r"\System\System Up Time");
@@ -171,6 +173,7 @@ impl Sampler {
             up,
             disk_read,
             disk_write,
+            disk_idle,
             disk_active,
             processes,
             uptime,
@@ -206,11 +209,10 @@ impl Sampler {
                 .as_ref()
                 .and_then(Counter::value)
                 .map(|v| v.max(0.0)),
-            disk_active: self
-                .disk_active
-                .as_ref()
-                .and_then(Counter::value)
-                .map(|v| round(v.clamp(0.0, 100.0))),
+            disk_active: disk_active_percent(
+                self.disk_idle.as_ref().and_then(Counter::value),
+                self.disk_active.as_ref().and_then(Counter::value),
+            ),
             processes: self
                 .processes
                 .as_ref()
@@ -302,6 +304,13 @@ fn vram_total(instances: &[(String, f64)]) -> Option<u64> {
     }
     let total: f64 = instances.iter().map(|(_, v)| v.max(0.0)).sum();
     Some(total.round() as u64)
+}
+
+fn disk_active_percent(idle_pct: Option<f64>, disk_time_pct: Option<f64>) -> Option<f32> {
+    if let Some(idle) = idle_pct {
+        return Some(round((100.0 - idle).clamp(0.0, 100.0)));
+    }
+    disk_time_pct.map(|v| round(v.clamp(0.0, 100.0)))
 }
 
 fn poll_interval_ms(raw: Option<u64>) -> u64 {
@@ -784,5 +793,14 @@ mod tests {
         assert!(!w.update(95.0, 90.0, 70.0, at(21)));
         assert!(!w.update(95.0, 90.0, 70.0, at(40)));
         assert!(w.update(95.0, 90.0, 70.0, at(51)));
+    }
+
+    #[test]
+    fn disk_active_inverts_idle_time() {
+        assert_eq!(disk_active_percent(Some(92.0), Some(140.0)), Some(8.0));
+        assert_eq!(disk_active_percent(Some(105.0), None), Some(0.0));
+        assert_eq!(disk_active_percent(Some(-5.0), None), Some(100.0));
+        assert_eq!(disk_active_percent(None, Some(42.5)), Some(42.5));
+        assert_eq!(disk_active_percent(None, None), None);
     }
 }

@@ -14,41 +14,17 @@ import { providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useLocale, useT } from "../../../core/i18n";
 import { useActiveTheme } from "../../../core/theme";
+import { formatGb, formatGbValue, formatRate, formatUptime, GIB } from "../format";
 import { levelColor, MONITOR_PROVIDER, type MonitorState, NETWORK_BLUE } from "../types";
 import { Sparkline } from "./Sparkline";
 
-const GIB = 1024 ** 3;
-
-export function formatGb(bytes: number, locale: string) {
-	const gb = bytes / GIB;
-	return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(gb)} GB`;
-}
-
-export function formatRate(bytesPerSec: number, locale: string) {
-	const units = ["B/s", "KB/s", "MB/s", "GB/s"];
-	let v = bytesPerSec;
-	let u = 0;
-	while (v >= 1000 && u < units.length - 1) {
-		v /= 1024;
-		u++;
-	}
-	return `${new Intl.NumberFormat(locale, { maximumFractionDigits: v >= 100 || u === 0 ? 0 : 1 }).format(v)} ${units[u]}`;
-}
-
-export function formatUptime(seconds: number): string {
-	const totalMins = Math.floor(seconds / 60);
-	const days = Math.floor(totalMins / 1440);
-	const hours = Math.floor((totalMins % 1440) / 60);
-	const mins = totalMins % 60;
-	if (days > 0) return `${days}d ${hours}h`;
-	if (hours > 0) return `${hours}h ${mins}m`;
-	return `${mins}m`;
-}
+export { formatGb, formatRate, formatUptime };
 
 interface TileProps {
 	icon: ReactNode;
 	label: string;
 	badge?: string;
+	badgeTitle?: string;
 	value?: string;
 	unit?: string;
 	detail?: string;
@@ -105,7 +81,7 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 					label={t("monitor.memory")}
 					badge={
 						state.memoryAvailable != null
-							? `${formatGb(state.memoryAvailable, locale)} free`
+							? `${formatGbValue(state.memoryAvailable, locale)}G free`
 							: state.memoryTotal
 								? `${Math.round(state.memoryTotal / GIB)} GB`
 								: undefined
@@ -114,7 +90,7 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 					unit={memory == null ? undefined : "%"}
 					detail={
 						state.memoryUsed != null && state.memoryTotal != null
-							? `${formatGb(state.memoryUsed, locale)} / ${formatGb(state.memoryTotal, locale)}`
+							? `${formatGbValue(state.memoryUsed, locale)} / ${formatGb(state.memoryTotal, locale)}`
 							: ""
 					}
 					color={memColor}
@@ -125,7 +101,7 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 				<Tile
 					icon={<ZapIcon size={12} className="stroke-[2.2]" />}
 					label={t("monitor.gpu")}
-					badge={state.gpuEngine || (state.gpu != null ? "Active" : undefined)}
+					badge={state.gpuEngine || (state.gpu != null ? "Idle" : undefined)}
 					value={state.gpu == null ? "—" : `${Math.round(state.gpu)}`}
 					unit={state.gpu == null ? undefined : "%"}
 					detail={
@@ -143,7 +119,8 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 				<Tile
 					icon={<ActivityIcon size={12} className="stroke-[2.2]" />}
 					label={t("monitor.network")}
-					badge={peakNet > 0 ? `Peak ${formatRate(peakNet, locale)}` : "Idle"}
+					badge={peakNet > 0 ? formatRate(peakNet, locale) : "Idle"}
+					badgeTitle={peakNet > 0 ? `Peak ${formatRate(peakNet, locale)}` : undefined}
 					color={netColor}
 					customContent={
 						<div className="flex flex-col gap-0.5 pt-0.5">
@@ -196,7 +173,7 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 	);
 }
 
-function Tile({ icon, label, badge, value, unit, detail, color, chart, customContent }: TileProps) {
+function Tile({ icon, label, badge, badgeTitle, value, unit, detail, color, chart, customContent }: TileProps) {
 	return (
 		<motion.div
 			whileHover={{ y: -2 }}
@@ -217,14 +194,21 @@ function Tile({ icon, label, badge, value, unit, detail, color, chart, customCon
 
 			<div className="relative z-10 flex flex-col">
 				{/* Header: Clean Icon + Label + Spec Badge */}
-				<div className="flex items-center justify-between">
-					<div className="flex items-center gap-1.5">
+				<div className="flex min-w-0 items-center justify-between gap-1.5">
+					<div className="flex shrink-0 items-center gap-1">
 						<span style={{ color }} className="opacity-90">
 							{icon}
 						</span>
 						<span className="text-[10.5px] font-semibold uppercase tracking-wider text-text-dim/85">{label}</span>
 					</div>
-					{badge && <span className="text-[9.5px] font-medium text-text-faint/75 tabular-nums">{badge}</span>}
+					{badge && (
+						<span
+							title={badgeTitle ?? badge}
+							className="min-w-0 truncate whitespace-nowrap text-[9.5px] font-medium text-text-faint/75 tabular-nums"
+						>
+							{badge}
+						</span>
+					)}
 				</div>
 
 				{/* Primary Metric / Custom Stream */}

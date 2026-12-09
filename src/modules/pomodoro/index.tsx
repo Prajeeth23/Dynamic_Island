@@ -54,6 +54,7 @@ export const pomodoroModule: IslandModule = {
 		const isWork = timer.phase === "work";
 		const isLong = timer.phase === "longBreak";
 		const accent = isWork ? "#FF6358" : isLong ? "#5E5CE6" : "#30D158";
+		const hasProgress = timer.remaining > 0 && timer.remaining < timer.total;
 
 		return {
 			active: timer.running || timer.done,
@@ -83,7 +84,8 @@ export const pomodoroModule: IslandModule = {
 							width: 275,
 						}
 					: undefined,
-			ambient: showBubble && (timer.running || timer.done) ? <PomodoroBubble timer={timer} /> : undefined,
+			ambient:
+				showBubble && (timer.running || timer.done || hasProgress) ? <PomodoroBubble timer={timer} /> : undefined,
 			expanded: (
 				<PomodoroPanel
 					timer={timer}

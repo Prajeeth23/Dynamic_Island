@@ -19,11 +19,18 @@ export function PomodoroBubble({ timer }: { timer: PomodoroTimer }) {
 	const accent = timer.phase === "work" ? "#FF6358" : timer.phase === "longBreak" ? "#5E5CE6" : "#30D158";
 	const progress = timer.total > 0 ? Math.max(0, Math.min(1, timer.remaining / timer.total)) : 0;
 	const dash = (timer.done ? 1 : progress) * C;
+	const paused = !timer.running && !timer.done;
 
 	return (
-		<span className={cn("relative grid size-8.5 place-items-center", timer.done && "animate-pulse")}>
+		<span
+			className={cn(
+				"relative grid size-8.5 place-items-center transition-opacity",
+				timer.done && "animate-pulse",
+				paused && "opacity-60",
+			)}
+		>
 			<svg className="absolute inset-0 -rotate-90" viewBox="0 0 36 36" aria-hidden>
-				<circle cx="18" cy="18" r={R} className="fill-none stroke-3 stroke-white/12" />
+				<circle cx="18" cy="18" r={R} className="fill-none stroke-3 stroke-black/15 dark:stroke-white/15" />
 				<circle
 					cx="18"
 					cy="18"

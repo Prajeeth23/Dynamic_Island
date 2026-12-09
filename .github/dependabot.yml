@@ -7,6 +7,7 @@ version: 2
 updates:
   - package-ecosystem: "cargo" # See documentation for possible values
     directory: "/src-tauri" # Location of package manifests
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     groups:
@@ -22,5 +23,6 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: "bun" # See documentation for possible values
     directory: "/" # Location of package manifests
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"

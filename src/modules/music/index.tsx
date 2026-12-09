@@ -10,31 +10,12 @@ import { Artwork } from "./components/Artwork";
 import { MusicCompactLeft, MusicCompactRight, MusicIdleLeft, MusicIdleRight } from "./components/MusicCompact";
 import { MusicPanel } from "./components/MusicPanel";
 import { SpotifySettings } from "./components/SpotifySettings";
+import { isBrowserShortForm, musicActivityKey } from "./filter";
 import { useAccentColor } from "./hooks/useAccentColor";
-import { type MusicState, useMusic } from "./hooks/useMusic";
+import { useMusic } from "./hooks/useMusic";
 import { musicSettings, musicToggleSettings } from "./settings";
 
-const BROWSER_RE = /\b(chrome|msedge|edge|firefox|brave|opera|vivaldi|arc|waterfox|zen|browser)\b/i;
-const SHORT_FORM_RE = /\b(reel|reels|shorts|tiktok)\b/i;
-const SHORT_FORM_MAX_MS = 90_000;
-
-/**
- * Computes the activity key used by `usePeek` to briefly pop open the music
- * card on track changes. Returns `undefined` when auto-expand is off or when
- * browser playback looks like short-form reels/shorts so scrolling feeds
- * never spams popups.
- */
-export function musicActivityKey(music: MusicState | undefined, autoExpand: boolean): string | undefined {
-	if (!autoExpand || !music?.playing || !music.title.trim()) return undefined;
-	const source = `${music.appId} ${music.appName}`;
-	const isBrowser = BROWSER_RE.test(source);
-	if (isBrowser) {
-		const isShortDuration = music.durationMs > 0 && music.durationMs < SHORT_FORM_MAX_MS;
-		const isShortMeta = SHORT_FORM_RE.test(`${music.title} ${music.artist} ${music.album}`);
-		if (isShortDuration || isShortMeta) return undefined;
-	}
-	return `${music.title}|${music.artist}`;
-}
+export { isBrowserShortForm, musicActivityKey };
 
 export const musicModule: IslandModule = {
 	id: "music",
@@ -47,9 +28,10 @@ export const musicModule: IslandModule = {
 		const accent = useAccentColor(music?.thumbnail);
 		const autoExpand = useSetting(musicSettings.autoExpand);
 		const showVisualizer = useSetting(musicSettings.visualizer);
+		const shortForm = isBrowserShortForm(music);
 
 		return {
-			active,
+			active: active && !shortForm,
 			priority: music?.playing ? 50 : 10,
 			accent: accent || "#007aff",
 			icon: <Artwork src={music?.thumbnail} size={22} radius={11} />,

@@ -10,7 +10,7 @@ export function MonitorBubble({ state }: { state: MonitorState }) {
 	return (
 		<span className="relative grid size-8.5 place-items-center">
 			<svg className="absolute inset-0 -rotate-90" viewBox="0 0 36 36" aria-hidden>
-				<circle cx="18" cy="18" r={R} className="fill-none stroke-3 stroke-white/12" />
+				<circle cx="18" cy="18" r={R} className="fill-none stroke-3 stroke-black/15 dark:stroke-white/15" />
 				<circle
 					cx="18"
 					cy="18"

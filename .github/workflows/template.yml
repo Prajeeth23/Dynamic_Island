@@ -19,7 +19,7 @@ on:
         type: number
 
 concurrency:
-  group: template-${{ github.event.pull_request.number || github.event.issue.number || inputs.number }}
+  group: template-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -29,6 +29,7 @@ permissions:
 
 jobs:
   check:
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
