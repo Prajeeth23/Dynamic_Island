@@ -257,7 +257,8 @@ fn memory() -> Option<(u64, u64)> {
 }
 
 fn engine_label(engine_key: &str) -> Option<String> {
-    let raw = engine_key.split("_engtype_").nth(1)?.trim();
+    let (_, rest) = engine_key.split_once("_engtype_")?;
+    let raw = rest.trim();
     if raw.is_empty() {
         return None;
     }
@@ -563,6 +564,7 @@ fn run(ctx: Arc<Ctx>) {
         }
         let Some(s) = sampler.as_ref() else { continue };
         let sample = s.sample();
+        let (cpu_sample, memory_sample) = (sample.cpu, sample.memory);
         ticks = ticks.saturating_add(1);
         if ticks + 1 >= REFRESH_EVERY && standby.is_none() {
             standby = Sampler::open();
@@ -588,12 +590,12 @@ fn run(ctx: Arc<Ctx>) {
                 .and_then(|v| v.as_f64())
                 .unwrap_or(MEMORY_HIGH)
                 .clamp(50.0, 100.0);
-            if let Some(cpu) = sample.cpu
+            if let Some(cpu) = cpu_sample
                 && cpu_watch.update(cpu as f64, cpu_high, (cpu_high - 20.0).max(30.0), now)
             {
                 alert_cpu(app, cpu as f64, cores);
             }
-            if let Some((used, total)) = sample.memory
+            if let Some((used, total)) = memory_sample
                 && memory_watch.update(
                     used as f64 * 100.0 / total.max(1) as f64,
                     mem_high,
