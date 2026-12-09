@@ -119,11 +119,22 @@ export function useGlass(level: GlassLevel) {
 			command("set_glass_shapes", { shapes });
 		};
 
+		let bodyObserver: MutationObserver | undefined;
+		const wake = () => {
+			still = 0;
+		};
+
 		if (enabled) {
+			bodyObserver = new MutationObserver(wake);
+			bodyObserver.observe(document.body, { childList: true, subtree: true });
+			window.addEventListener("pointermove", wake, true);
+			window.addEventListener("pointerdown", wake, true);
+			window.addEventListener("resize", wake);
+
 			const tick = () => {
 				raf = requestAnimationFrame(tick);
-				// At rest, every other frame is enough: a spring that starts is caught a frame late at most.
-				if (still > IDLE_AFTER && frame++ % 2) return;
+				// At rest, back off to ~8 Hz; animations and pointer interactions wake immediately.
+				if (still > IDLE_AFTER && frame++ % 8 !== 0) return;
 				const shapes: GlassShape[] = [];
 				for (const el of document.querySelectorAll<HTMLElement>("[data-glass]")) {
 					if (el.closest("[data-glass-off]")) continue;
@@ -136,6 +147,10 @@ export function useGlass(level: GlassLevel) {
 		}
 		return () => {
 			observer.disconnect();
+			bodyObserver?.disconnect();
+			window.removeEventListener("pointermove", wake, true);
+			window.removeEventListener("pointerdown", wake, true);
+			window.removeEventListener("resize", wake);
 			cancelAnimationFrame(raf);
 			if (root.dataset.glassTheme !== "true") {
 				root.style.removeProperty("--island");

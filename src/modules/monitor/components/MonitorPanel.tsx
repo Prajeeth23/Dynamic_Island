@@ -184,16 +184,16 @@ function Tile({ icon, label, badge, badgeTitle, value, unit, detail, color, char
 			transition={{ type: "spring", stiffness: 420, damping: 28 }}
 			className={cn(
 				"group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[18px] p-2.5 pb-0 transition-all duration-200 select-none",
-				"bg-card/75 dark:bg-white/[0.035] backdrop-blur-xl",
+				"bg-card/75 dark:bg-white/[0.035]",
 				"border border-hairline/80 dark:border-white/[0.07]",
 				"shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_4px_14px_rgba(0,0,0,0.12)]",
 				"hover:border-black/15 dark:hover:border-white/18 hover:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),0_6px_20px_rgba(0,0,0,0.2)]",
 			)}
 		>
-			{/* Soft ambient status illumination in upper-right corner */}
+			{/* Soft ambient status illumination in upper-right corner (radial gradient, zero blur pass) */}
 			<div
-				className="pointer-events-none absolute -top-10 -right-10 size-24 rounded-full opacity-15 blur-xl transition-opacity duration-300 group-hover:opacity-30"
-				style={{ backgroundColor: color }}
+				className="pointer-events-none absolute -top-8 -right-8 size-24 rounded-full opacity-20 transition-opacity duration-300 group-hover:opacity-35"
+				style={{ background: `radial-gradient(circle, ${color} 0%, transparent 70%)` }}
 			/>
 
 			<div className="relative z-10 flex flex-col">

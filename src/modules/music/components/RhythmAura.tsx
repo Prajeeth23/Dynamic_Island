@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import type { CSSProperties } from "react";
 import { useAppearance } from "../../../core/appearance";
 import { useSetting } from "../../../core/settings";
 import { normalizeMediaSession } from "../core/MediaSessionNormalizer";
@@ -10,8 +11,8 @@ import { useMusicTheme } from "../themes/theme.provider";
 
 /**
  * Ambient Rhythm Aura: A soft, breathing radial glow blooming behind
- * the dynamic island onto the desktop, synchronizing to playback and tinted
- * by the active album artwork palette (20% atmospheric lighting rule).
+ * the dynamic island onto the desktop, rendered without a Gaussian blur filter
+ * and animated on the GPU compositor thread.
  */
 export function RhythmAura() {
 	const { music } = useMusic();
@@ -39,10 +40,10 @@ export function RhythmAura() {
 			: glowSetting === "immersive"
 				? isLight
 					? 0.28
-					: 0.6
+					: 0.55
 				: isLight
 					? 0.18
-					: 0.38;
+					: 0.36;
 
 	const prefersReducedMotion =
 		typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -52,31 +53,27 @@ export function RhythmAura() {
 			{showAura && (
 				<motion.div
 					key={`rhythm-aura-${music.title}`}
-					className="pointer-events-none absolute -inset-3 -z-20 rounded-[inherit] will-change-transform"
-					style={{
-						background: `radial-gradient(circle at 50% 40%, ${glowColor} 0%, transparent 72%)`,
-						filter: "blur(32px)",
-					}}
-					initial={{ opacity: 0, scale: 0.95 }}
-					animate={
-						prefersReducedMotion
-							? { opacity: baseOpacity, scale: 1 }
-							: {
-									opacity: [baseOpacity * 0.8, baseOpacity * 1.2, baseOpacity * 0.8],
-									scale: [1, 1.04, 1],
-								}
-					}
-					exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.3 } }}
-					transition={
-						prefersReducedMotion
-							? { duration: 0.3 }
-							: {
-									repeat: Number.POSITIVE_INFINITY,
-									duration: 2.8,
-									ease: "easeInOut",
-								}
-					}
-				/>
+					className="pointer-events-none absolute -inset-6 -z-20 rounded-[inherit] will-change-[transform,opacity]"
+					style={{ opacity: baseOpacity }}
+					initial={{ opacity: 0, scale: 0.96 }}
+					animate={{ opacity: baseOpacity, scale: 1, transition: { duration: 0.25 } }}
+					exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
+				>
+					<div
+						className={
+							prefersReducedMotion
+								? "size-full rounded-[inherit]"
+								: "size-full rounded-[inherit] animate-[rhythm-breathe_2.8s_ease-in-out_infinite] will-change-[transform,opacity]"
+						}
+						style={
+							{
+								"--aura-min": 0.82,
+								"--aura-max": 1,
+								background: `radial-gradient(circle at 50% 42%, ${glowColor} 0%, color-mix(in srgb, ${glowColor} 40%, transparent) 38%, transparent 72%)`,
+							} as CSSProperties
+						}
+					/>
+				</motion.div>
 			)}
 		</AnimatePresence>
 	);

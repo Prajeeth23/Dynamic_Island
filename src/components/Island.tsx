@@ -77,9 +77,20 @@ export function Island() {
 
 	useEffect(() => {
 		if (!big || !contentEl) return;
-		const ro = new ResizeObserver(measureOverflow);
+		let raf = 0;
+		const schedule = () => {
+			if (raf) return;
+			raf = requestAnimationFrame(() => {
+				raf = 0;
+				measureOverflow();
+			});
+		};
+		const ro = new ResizeObserver(schedule);
 		ro.observe(contentEl);
-		return () => ro.disconnect();
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+		};
 	}, [big, contentEl, measureOverflow]);
 
 	const drag = useIslandDrag({

@@ -32,23 +32,51 @@ pub fn poll_loop(hub: Arc<Hub>, playing_flag: Arc<AtomicBool>, spotify: Arc<Spot
     let mut track_key = String::new();
     let mut thumbnail: Option<String> = None;
     let mut thumb_attempts = 0u8;
+    let mut timeline_anchor: Option<(u64, u64)> = None;
+    let mut was_playing = false;
+    let mut cached_apps = super::volume::all_apps();
+    let mut cached_devices = super::volume::active_devices();
+    let mut mixer_tick = 0u8;
     let youtube = super::youtube::Resolver::default();
 
     loop {
         if manager.is_none() {
             manager = SessionManager::RequestAsync().and_then(|op| op.join()).ok();
         }
+        let now = now_ms();
         let state = match manager.as_ref().map(read_state) {
-            Some(Ok(Some((mut state, session)))) => {
+            Some(Ok(Some((mut state, session, updated_ms)))) => {
                 let key = format!(
                     "{}|{}|{}|{}",
                     state.app_id, state.title, state.artist, state.album
                 );
+                let session_changed = key != track_key || state.playing != was_playing;
                 if key != track_key {
                     track_key = key;
                     thumbnail = None;
                     thumb_attempts = 0;
+                    timeline_anchor = None;
                 }
+                if state.playing != was_playing {
+                    was_playing = state.playing;
+                    timeline_anchor = None;
+                }
+                let (pos_ms, pos_at) = stable_timeline(
+                    state.playing,
+                    state.position_ms,
+                    state.duration_ms,
+                    updated_ms,
+                    timeline_anchor,
+                    now,
+                );
+                state.position_ms = pos_ms;
+                state.position_at = pos_at;
+                timeline_anchor = if state.playing && updated_ms.is_none() {
+                    Some((pos_ms, pos_at))
+                } else {
+                    None
+                };
+
                 // Players often publish artwork a moment after the metadata.
                 if thumbnail.is_none() && thumb_attempts < 6 {
                     thumb_attempts += 1;
@@ -64,9 +92,16 @@ pub fn poll_loop(hub: Arc<Hub>, playing_flag: Arc<AtomicBool>, spotify: Arc<Spot
                 if video {
                     state.youtube_id = youtube.video_id(&state);
                 }
+                // Enumerating every COM audio session and process icon is expensive;
+                // refresh mixer lists every 4 ticks or when the session changes.
+                if session_changed || mixer_tick.is_multiple_of(4) {
+                    cached_apps = super::volume::all_apps();
+                    cached_devices = super::volume::active_devices();
+                }
+                mixer_tick = mixer_tick.wrapping_add(1);
                 state.volume = super::volume::system();
-                state.apps = super::volume::all_apps();
-                state.devices = super::volume::active_devices();
+                state.apps = cached_apps.clone();
+                state.devices = cached_devices.clone();
                 let local = super::volume::app(&state.app_id);
                 spotify.set_wanted(local.is_none() && spotify::is_spotify(&state.app_id));
                 if let Some((volume, exe)) = local {
@@ -84,26 +119,42 @@ pub fn poll_loop(hub: Arc<Hub>, playing_flag: Arc<AtomicBool>, spotify: Arc<Spot
                 state
             }
             Some(Ok(None)) => {
+                let had_track = !track_key.is_empty();
                 track_key.clear();
                 thumbnail = None;
                 thumb_attempts = 0;
+                timeline_anchor = None;
+                was_playing = false;
                 spotify.set_wanted(false);
+                if had_track || mixer_tick.is_multiple_of(4) {
+                    cached_apps = super::volume::all_apps();
+                    cached_devices = super::volume::active_devices();
+                }
+                mixer_tick = mixer_tick.wrapping_add(1);
                 MusicState {
                     volume: super::volume::system(),
-                    apps: super::volume::all_apps(),
-                    devices: super::volume::active_devices(),
+                    apps: cached_apps.clone(),
+                    devices: cached_devices.clone(),
                     ..Default::default()
                 }
             }
             Some(Err(_)) | None => {
+                let had_track = !track_key.is_empty();
                 track_key.clear();
                 thumbnail = None;
                 thumb_attempts = 0;
+                timeline_anchor = None;
+                was_playing = false;
                 manager = None;
+                if had_track || mixer_tick.is_multiple_of(4) {
+                    cached_apps = super::volume::all_apps();
+                    cached_devices = super::volume::active_devices();
+                }
+                mixer_tick = mixer_tick.wrapping_add(1);
                 MusicState {
                     volume: super::volume::system(),
-                    apps: super::volume::all_apps(),
-                    devices: super::volume::active_devices(),
+                    apps: cached_apps.clone(),
+                    devices: cached_devices.clone(),
                     ..Default::default()
                 }
             }
@@ -163,7 +214,41 @@ fn pick_session(manager: &SessionManager) -> Result<Option<Session>> {
     Ok(manager.GetCurrentSession().ok())
 }
 
-fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session)>> {
+/// Keeps `(position_ms, position_at)` constant between SMTC timeline updates
+/// so `Hub::publish` deduplication stops redundant 500ms IPC broadcasts while
+/// `useLivePosition` extrapolates smoothly in the frontend.
+fn stable_timeline(
+    playing: bool,
+    raw_pos_ms: u64,
+    duration_ms: u64,
+    updated_ms: Option<u64>,
+    fallback_anchor: Option<(u64, u64)>,
+    now: u64,
+) -> (u64, u64) {
+    let pos = if duration_ms > 0 {
+        raw_pos_ms.min(duration_ms)
+    } else {
+        raw_pos_ms
+    };
+    if !playing {
+        return (pos, 0);
+    }
+    if let Some(updated) = updated_ms
+        && updated > 0
+        && updated <= now
+    {
+        return (pos, updated);
+    }
+    if let Some((prev_pos, prev_at)) = fallback_anchor {
+        let projected = prev_pos.saturating_add(now.saturating_sub(prev_at));
+        if projected.abs_diff(pos) <= 1500 {
+            return (prev_pos, prev_at);
+        }
+    }
+    (pos, now)
+}
+
+fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session, Option<u64>)>> {
     let Some(session) = pick_session(manager)? else {
         return Ok(None);
     };
@@ -184,18 +269,9 @@ fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session)>>
         .saturating_sub(timeline.StartTime()?.Duration))
     .max(0) as u64
         / 10_000;
-    let mut position_ms = timeline.Position()?.Duration.max(0) as u64 / 10_000;
-    let now = now_ms();
-    if playing {
-        // Timeline is only refreshed occasionally; project it to "now".
-        let updated = (timeline.LastUpdatedTime()?.UniversalTime - EPOCH_DIFF_TICKS) / 10_000;
-        if updated > 0 && (updated as u64) < now {
-            position_ms += now - updated as u64;
-        }
-    }
-    if duration_ms > 0 {
-        position_ms = position_ms.min(duration_ms);
-    }
+    let position_ms = timeline.Position()?.Duration.max(0) as u64 / 10_000;
+    let updated_ticks = (timeline.LastUpdatedTime()?.UniversalTime - EPOCH_DIFF_TICKS) / 10_000;
+    let updated_ms = (updated_ticks > 0).then_some(updated_ticks as u64);
 
     let app_id = session.SourceAppUserModelId()?.to_string();
     let state = MusicState {
@@ -207,7 +283,7 @@ fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session)>>
         app_name: friendly_app_name(&app_id),
         app_id,
         position_ms,
-        position_at: now,
+        position_at: 0,
         duration_ms,
         thumbnail: None,
         can_next: controls.IsNextEnabled()?,
@@ -220,7 +296,7 @@ fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session)>>
         apps: Vec::new(),
         devices: Vec::new(),
     };
-    Ok(Some((state, session)))
+    Ok(Some((state, session, updated_ms)))
 }
 
 fn read_thumbnail(session: &Session) -> Result<Option<String>> {
@@ -278,4 +354,45 @@ fn friendly_app_name(app_id: &str) -> String {
         .unwrap_or(app_id)
         .trim_end_matches(".exe")
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::stable_timeline;
+
+    #[test]
+    fn stable_timeline_keeps_constant_anchor_while_playing() {
+        // With a valid SMTC LastUpdatedTime, position_ms and position_at stay identical across polls.
+        assert_eq!(
+            stable_timeline(true, 12_000, 180_000, Some(50_000), None, 55_000),
+            (12_000, 50_000)
+        );
+        assert_eq!(
+            stable_timeline(true, 12_000, 180_000, Some(50_000), None, 55_500),
+            (12_000, 50_000)
+        );
+    }
+
+    #[test]
+    fn stable_timeline_zeroes_position_at_when_paused() {
+        assert_eq!(
+            stable_timeline(false, 250_000, 180_000, Some(50_000), None, 55_000),
+            (180_000, 0)
+        );
+    }
+
+    #[test]
+    fn stable_timeline_holds_fallback_anchor_and_reanchors_on_seek() {
+        let anchor = Some((10_000, 100_000));
+        // Small drift within 1500ms keeps the existing anchor so Hub::publish deduplicates.
+        assert_eq!(
+            stable_timeline(true, 11_200, 180_000, None, anchor, 101_000),
+            (10_000, 100_000)
+        );
+        // Large seek (>1500ms) re-anchors to the new position and timestamp.
+        assert_eq!(
+            stable_timeline(true, 60_000, 180_000, None, anchor, 101_000),
+            (60_000, 101_000)
+        );
+    }
 }

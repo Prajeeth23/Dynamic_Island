@@ -33,7 +33,7 @@ export function Surface({
 		<motion.div
 			data-glass
 			className={cn(
-				"absolute inset-0 overflow-hidden bg-island shadow-[var(--island-shadow)] backdrop-blur-2xl transition-[box-shadow,background-color] duration-400 ease-[ease]",
+				"absolute inset-0 overflow-hidden bg-island shadow-[var(--island-shadow)] transition-[box-shadow,background-color] duration-300 ease-[ease]",
 				big && "shadow-[var(--island-shadow-big)]",
 				dragging && "shadow-[0_0_32px_rgba(100,210,255,0.4),var(--island-shadow-big)]",
 			)}

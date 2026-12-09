@@ -146,13 +146,13 @@ export const behaviorSettings = {
 		key: "island.hoverDelay",
 		label: "behavior.hoverDelay.label",
 		description: "behavior.hoverDelay.desc",
-		default: 150,
+		default: 0,
 	} satisfies SettingDef<number>,
 	leaveDelay: {
 		key: "island.leaveDelay",
 		label: "behavior.leaveDelay.label",
 		description: "behavior.leaveDelay.desc",
-		default: 250,
+		default: 150,
 	} satisfies SettingDef<number>,
 };
 

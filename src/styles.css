@@ -60,6 +60,18 @@
 	}
 }
 
+@keyframes rhythm-breathe {
+	0%,
+	100% {
+		opacity: var(--aura-min, 0.82);
+		transform: scale(1);
+	}
+	50% {
+		opacity: var(--aura-max, 1);
+		transform: scale(1.03);
+	}
+}
+
 :root {
 	--island: #000;
 	--text: #f5f5f7;
@@ -267,8 +279,8 @@
 /* Glass-light: 65% semi-frosted floating ceramic cards with cut-crystal specular top rims */
 :root[data-theme="glass-light"] .bg-card {
 	background-color: rgba(255, 255, 255, 0.65);
-	backdrop-filter: blur(16px);
-	-webkit-backdrop-filter: blur(16px);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
 	box-shadow:
 		0 4px 18px rgba(25, 25, 40, 0.06),
 		inset 0 1.5px 1px 0 rgba(255, 255, 255, 1);
@@ -329,8 +341,8 @@
 /* Glass-light: 74% translucent VisionOS crystal glass with native DWM backdrop refraction */
 :root[data-theme="glass-light"] .bg-island {
 	background-color: rgba(255, 255, 255, 0.74);
-	backdrop-filter: blur(28px) saturate(160%);
-	-webkit-backdrop-filter: blur(28px) saturate(160%);
+	backdrop-filter: blur(12px) saturate(140%);
+	-webkit-backdrop-filter: blur(12px) saturate(140%);
 }
 
 /* Map white background fractions to clean subtle translucent dark surfaces */

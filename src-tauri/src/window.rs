@@ -197,14 +197,14 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut pressed_inside = false;
         let mut file_drag = false;
         loop {
-            std::thread::sleep(Duration::from_millis(25));
+            std::thread::sleep(Duration::from_millis(10));
             let Some(win) = app.get_webview_window(ISLAND_LABEL) else {
                 continue;
             };
 
             // Fullscreen check is cheaper to run a few times per second.
             let mut fullscreen_left = false;
-            if tick.is_multiple_of(12) {
+            if tick.is_multiple_of(30) {
                 hide_in_fullscreen = app
                     .state::<crate::settings::Settings>()
                     .get("island.hideInFullscreen")
@@ -218,7 +218,7 @@ pub fn spawn_hit_test(app: AppHandle) {
                 }
             }
             tick = tick.wrapping_add(1);
-            if tick.is_multiple_of(4) {
+            if tick.is_multiple_of(10) {
                 track_foreground(&app);
             }
 

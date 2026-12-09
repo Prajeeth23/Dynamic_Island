@@ -68,6 +68,10 @@ export function useSonoraEngine(playing: boolean, rootRef: RefObject<HTMLElement
 		let phase = frameRef.current.phase;
 
 		let lastFrameAt = performance.now();
+		let cssFrame = 0;
+		let lastCssBass = -1;
+		let lastCssEnergy = -1;
+		let lastCssSparkle = -1;
 		const tick = () => {
 			const frameNow = performance.now();
 			const dtScale = Math.min(3, Math.max(0.25, (frameNow - lastFrameAt) / 16.6667));
@@ -120,8 +124,19 @@ export function useSonoraEngine(playing: boolean, rootRef: RefObject<HTMLElement
 			};
 			frameRef.current = nextFrame;
 
+			// Throttle CSS custom property writes (~20 Hz + delta threshold) to prevent
+			// 60 Hz full-subtree style recalculations while canvas keeps 60 fps.
 			const el = rootRef.current;
-			if (el) {
+			if (
+				el &&
+				cssFrame++ % 3 === 0 &&
+				(Math.abs(bass - lastCssBass) >= 0.015 ||
+					Math.abs(energy - lastCssEnergy) >= 0.015 ||
+					Math.abs(sparkle - lastCssSparkle) >= 0.015)
+			) {
+				lastCssBass = bass;
+				lastCssEnergy = energy;
+				lastCssSparkle = sparkle;
 				el.style.setProperty("--sonora-bass", bass.toFixed(3));
 				el.style.setProperty("--sonora-energy", energy.toFixed(3));
 				el.style.setProperty("--sonora-sparkle", sparkle.toFixed(3));

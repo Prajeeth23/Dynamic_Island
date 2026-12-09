@@ -29,10 +29,10 @@ const tabs = tv({
 		iconsOnly: {
 			true: {
 				tab: "size-7 justify-center rounded-full p-0 text-text-dim transition-all duration-200 hover:bg-white/[0.08] hover:text-text active:scale-92",
-				pill: "rounded-full bg-white/90 dark:bg-white/[0.16] shadow-[0_2px_8px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-md",
+				pill: "rounded-full bg-white/90 dark:bg-white/[0.16] shadow-[0_2px_8px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.28)]",
 				dot: "absolute bottom-0.5 left-1/2 -translate-x-1/2 size-1 rounded-full bg-ok shadow-[0_0_4px_var(--ok)]",
 				capsule:
-					"mx-auto flex items-center gap-1 rounded-full border border-black/[0.06] bg-black/[0.05] p-1 shadow-[0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl dark:border-white/[0.1] dark:bg-black/45 dark:shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.1)]",
+					"mx-auto flex items-center gap-1 rounded-full border border-black/[0.06] bg-black/[0.05] p-1 shadow-[0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] dark:border-white/[0.1] dark:bg-black/45 dark:shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.1)]",
 			},
 		},
 		bottom: {
