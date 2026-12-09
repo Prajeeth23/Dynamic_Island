@@ -1,0 +1,486 @@
+@import "tailwindcss";
+
+/* Design tokens as Tailwind colors. `inline` keeps them pointing at the vars, so a
+   local override (e.g. the music panel's `--accent`) still flows into utilities. */
+@theme inline {
+	--color-island: var(--island);
+	--color-text: var(--text);
+	--color-text-dim: var(--text-dim);
+	--color-text-faint: var(--text-faint);
+	--color-hairline: var(--hairline);
+	--color-card: var(--card);
+	--color-accent: var(--accent);
+	--color-specular: var(--specular);
+	--color-danger: var(--danger, #ff6b63);
+	--color-ok: var(--ok, #34c759);
+	--color-warn: var(--warn, #ffbd2e);
+	--animate-hydration-pulse: hydration-pulse 1.5s ease-in-out infinite;
+	--animate-gh-pulse: gh-pulse 1.6s ease-in-out infinite;
+	--animate-spin-fast: spin 0.9s linear infinite;
+	--animate-marquee: marquee var(--marquee-duration) ease-in-out infinite alternate;
+	--animate-rim-spin: rim-spin 7s linear infinite;
+	--font-glyph: "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol", sans-serif;
+}
+
+/* Text that doesn't fit slides to its end and back (see `Marquee`). */
+@keyframes marquee {
+	0%,
+	18% {
+		transform: translateX(0);
+	}
+	82%,
+	100% {
+		transform: translateX(calc(var(--marquee-distance) - 24px));
+	}
+}
+
+/* The Windows Island rim's gradient turns around the island. */
+@property --rim-angle {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+@keyframes rim-spin {
+	to {
+		--rim-angle: 360deg;
+	}
+}
+
+@keyframes gh-pulse {
+	50% {
+		box-shadow:
+			0 0 0 2px var(--island),
+			0 0 0 5px rgba(210, 153, 34, 0.35);
+	}
+}
+
+@keyframes hydration-pulse {
+	50% {
+		box-shadow: 0 0 0 5px rgba(69, 196, 230, 0.16);
+	}
+}
+
+:root {
+	--island: #000;
+	--text: #f5f5f7;
+	--text-dim: rgba(245, 245, 247, 0.7);
+	--text-faint: rgba(245, 245, 247, 0.5);
+	--hairline: rgba(255, 255, 255, 0.08);
+	--card: rgba(255, 255, 255, 0.055);
+	--accent: #a0a4ff;
+	--danger: #ff6b63;
+	--ok: #34c759;
+	--warn: #ffbd2e;
+	--specular: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+	--glass-sheen: none;
+	--island-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.75), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+	--island-shadow-big: 0 30px 65px -16px rgba(0, 0, 0, 0.9), 0 6px 16px -4px rgba(0, 0, 0, 0.6);
+	font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+	font-feature-settings:
+		"tnum" 1,
+		"cv11" 1;
+	color: var(--text);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Theme definitions */
+:root[data-theme="glass-dark"] {
+	--island: rgba(18, 20, 30, 0.7);
+	--text: #ffffff;
+	--text-dim: rgba(255, 255, 255, 0.75);
+	--text-faint: rgba(255, 255, 255, 0.52);
+	--hairline: rgba(255, 255, 255, 0.14);
+	--card: rgba(255, 255, 255, 0.08);
+	--accent: #8b92ff;
+	--specular:
+		inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+		inset 0 -1px 1px 0 rgba(0, 0, 0, 0.4);
+	--glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 35%, transparent 100%);
+	--island-shadow:
+		0 24px 50px -12px rgba(0, 0, 0, 0.78), 0 6px 16px -4px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+	--island-shadow-big:
+		0 36px 75px -16px rgba(0, 0, 0, 0.9), 0 10px 24px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="glass-light"] {
+	--island: rgba(255, 255, 255, 0.74);
+	--surface-elevated: rgba(255, 255, 255, 0.85);
+	--surface-control: rgba(0, 0, 0, 0.04);
+	--card: rgba(255, 255, 255, 0.8);
+	--text: #09090b;
+	--text-dim: #334155;
+	--text-faint: #64748b;
+	--hairline: rgba(0, 0, 0, 0.08);
+	--accent: #007aff;
+	--progress-track: rgba(0, 0, 0, 0.08);
+	--specular:
+		inset 0 1.5px 1px 0 rgba(255, 255, 255, 1), inset 0 0 0 1px rgba(255, 255, 255, 0.75),
+		inset 0 -1px 1px 0 rgba(0, 0, 0, 0.04);
+	--glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.12) 35%, transparent 100%);
+	--island-shadow:
+		0 20px 50px -12px rgba(0, 0, 0, 0.15), 0 4px 16px -4px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.85);
+	--island-shadow-big:
+		0 32px 70px -16px rgba(0, 0, 0, 0.2), 0 8px 24px -4px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="light"] {
+	--island: #ffffff;
+	--surface-elevated: #ffffff;
+	--surface-control: #f4f4f5;
+	--card: #f5f6f9;
+	--text: #09090b;
+	--text-dim: #52525b;
+	--text-faint: #71717a;
+	--hairline: #e5e7eb;
+	--accent: #0066cc;
+	--progress-track: #e5e7eb;
+	--specular: inset 0 1px 0 #ffffff, inset 0 0 0 1px #e5e7eb;
+	--glass-sheen: none;
+	--island-shadow: 0 12px 36px rgba(24, 24, 27, 0.08), 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 0 0 1px #e5e7eb;
+	--island-shadow-big: 0 24px 50px -12px rgba(24, 24, 27, 0.12), 0 6px 18px -4px rgba(0, 0, 0, 0.06), 0 0 0 1px #e5e7eb;
+}
+
+:root[data-theme="cyberpunk"] {
+	--island: #05050a;
+	--text: #f0f6fc;
+	--text-dim: rgba(240, 246, 252, 0.75);
+	--text-faint: rgba(215, 245, 255, 0.6);
+	--hairline: rgba(0, 240, 255, 0.28);
+	--card: rgba(0, 240, 255, 0.05);
+	--accent: #00f0ff;
+	--specular:
+		inset 0 1px 1px 0 rgba(0, 240, 255, 0.65), inset 0 0 0 1px rgba(0, 240, 255, 0.32), 0 0 16px rgba(0, 240, 255, 0.2);
+	--glass-sheen: linear-gradient(180deg, rgba(0, 240, 255, 0.2) 0%, rgba(255, 0, 128, 0.06) 45%, transparent 100%);
+	--island-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.95), 0 0 24px -4px rgba(0, 240, 255, 0.3);
+	--island-shadow-big: 0 32px 70px -16px rgba(0, 0, 0, 0.98), 0 0 40px -2px rgba(255, 0, 128, 0.3);
+}
+
+:root[data-theme="midnight"] {
+	--island: #070b18;
+	--text: #e2e8f0;
+	--text-dim: rgba(226, 232, 240, 0.75);
+	--text-faint: rgba(210, 235, 255, 0.58);
+	--hairline: rgba(56, 189, 248, 0.18);
+	--card: rgba(56, 189, 248, 0.06);
+	--accent: #38bdf8;
+	--specular: inset 0 1.5px 1px 0 rgba(56, 189, 248, 0.45), inset 0 0 0 1px rgba(56, 189, 248, 0.18);
+	--glass-sheen: linear-gradient(180deg, rgba(56, 189, 248, 0.16) 0%, rgba(56, 189, 248, 0.04) 40%, transparent 100%);
+	--island-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.88), 0 0 22px -2px rgba(56, 189, 248, 0.18);
+	--island-shadow-big: 0 30px 68px -16px rgba(0, 0, 0, 0.94), 0 0 34px -4px rgba(56, 189, 248, 0.24);
+}
+
+:root[data-theme="sunset"] {
+	--island: #140a08;
+	--text: #fef2f2;
+	--text-dim: rgba(254, 242, 242, 0.75);
+	--text-faint: rgba(254, 230, 220, 0.58);
+	--hairline: rgba(251, 146, 60, 0.18);
+	--card: rgba(251, 146, 60, 0.06);
+	--accent: #fb923c;
+	--specular: inset 0 1.5px 1px 0 rgba(251, 146, 60, 0.45), inset 0 0 0 1px rgba(251, 146, 60, 0.18);
+	--glass-sheen: linear-gradient(180deg, rgba(251, 146, 60, 0.16) 0%, rgba(239, 68, 68, 0.04) 40%, transparent 100%);
+	--island-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.88), 0 0 22px -2px rgba(251, 146, 60, 0.18);
+	--island-shadow-big: 0 30px 68px -16px rgba(0, 0, 0, 0.94), 0 0 34px -4px rgba(239, 68, 68, 0.24);
+}
+
+:root[data-theme="aurora"] {
+	--island: #040f0b;
+	--text: #ecfdf5;
+	--text-dim: rgba(236, 253, 245, 0.75);
+	--text-faint: rgba(220, 252, 238, 0.58);
+	--hairline: rgba(52, 211, 153, 0.18);
+	--card: rgba(52, 211, 153, 0.06);
+	--accent: #34d399;
+	--specular: inset 0 1.5px 1px 0 rgba(52, 211, 153, 0.45), inset 0 0 0 1px rgba(52, 211, 153, 0.18);
+	--glass-sheen: linear-gradient(180deg, rgba(52, 211, 153, 0.16) 0%, rgba(16, 185, 129, 0.04) 40%, transparent 100%);
+	--island-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.88), 0 0 22px -2px rgba(52, 211, 153, 0.18);
+	--island-shadow-big: 0 30px 68px -16px rgba(0, 0, 0, 0.94), 0 0 34px -4px rgba(52, 211, 153, 0.24);
+}
+
+/* Comprehensive Light mode adjustments (applies to both glass-light and light) */
+:root[data-light="true"] {
+	color-scheme: light;
+	--danger: #dc2626;
+	--ok: #15803d;
+	--warn: #b45309;
+}
+
+/* Accessibility contrast boosts for pastel icons on light backgrounds */
+:root[data-light="true"] svg[stroke="#f5c542"],
+:root[data-light="true"] svg[color="#f5c542"],
+:root[data-light="true"] svg[stroke="#eab308"],
+:root[data-light="true"] [stroke="#f5c542"],
+:root[data-light="true"] [stroke="#eab308"],
+:root[data-light="true"] [color="#f5c542"],
+:root[data-light="true"] [color="#eab308"] {
+	stroke: #b45309;
+	color: #b45309;
+}
+
+:root[data-light="true"] svg[stroke="#30d158"],
+:root[data-light="true"] svg[stroke="#30D158"],
+:root[data-light="true"] svg[color="#30d158"],
+:root[data-light="true"] svg[color="#30D158"],
+:root[data-light="true"] [stroke="#30d158"],
+:root[data-light="true"] [stroke="#30D158"],
+:root[data-light="true"] [color="#30d158"],
+:root[data-light="true"] [color="#30D158"] {
+	stroke: #15803d;
+	color: #15803d;
+}
+
+:root[data-light="true"] svg[stroke="#45c4e6"],
+:root[data-light="true"] svg[color="#45c4e6"],
+:root[data-light="true"] svg[stroke="#38bdf8"],
+:root[data-light="true"] [stroke="#45c4e6"],
+:root[data-light="true"] [stroke="#38bdf8"],
+:root[data-light="true"] [color="#45c4e6"],
+:root[data-light="true"] [color="#38bdf8"] {
+	stroke: #0284c7;
+	color: #0284c7;
+}
+
+:root[data-light="true"] svg[stroke="#ff9f0a"],
+:root[data-light="true"] svg[stroke="#ea580c"],
+:root[data-light="true"] svg[stroke="#fb923c"],
+:root[data-light="true"] svg[color="#ff9f0a"],
+:root[data-light="true"] svg[color="#ea580c"],
+:root[data-light="true"] svg[color="#fb923c"],
+:root[data-light="true"] [stroke="#ff9f0a"],
+:root[data-light="true"] [stroke="#ea580c"],
+:root[data-light="true"] [color="#ff9f0a"],
+:root[data-light="true"] [color="#ea580c"] {
+	stroke: #c2410c;
+	color: #c2410c;
+}
+
+:root[data-light="true"] svg[stroke="#a0a4ff"],
+:root[data-light="true"] svg[stroke="#8b92ff"],
+:root[data-light="true"] svg[color="#a0a4ff"],
+:root[data-light="true"] svg[color="#8b92ff"],
+:root[data-light="true"] [stroke="#a0a4ff"],
+:root[data-light="true"] [color="#a0a4ff"] {
+	stroke: #6d28d9;
+	color: #6d28d9;
+}
+
+/* Glass-light: 65% semi-frosted floating ceramic cards with cut-crystal specular top rims */
+:root[data-theme="glass-light"] .bg-card {
+	background-color: rgba(255, 255, 255, 0.65);
+	backdrop-filter: blur(16px);
+	-webkit-backdrop-filter: blur(16px);
+	box-shadow:
+		0 4px 18px rgba(25, 25, 40, 0.06),
+		inset 0 1.5px 1px 0 rgba(255, 255, 255, 1);
+	border-color: rgba(255, 255, 255, 0.75);
+}
+
+/* Solid light: 100% opaque ceramic card tiles with tactile physical elevation */
+:root[data-theme="light"] .bg-card {
+	background-color: #f5f6f9;
+	box-shadow:
+		0 2px 8px rgba(0, 0, 0, 0.04),
+		inset 0 0 0 1px #e5e7eb;
+	border-color: #e5e7eb;
+}
+
+/* Glass-dark card elevation */
+:root[data-theme="glass-dark"] .bg-card {
+	box-shadow:
+		0 4px 18px rgba(0, 0, 0, 0.4),
+		inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Cyberpunk neon card elevation */
+:root[data-theme="cyberpunk"] .bg-card {
+	box-shadow:
+		0 0 14px -2px rgba(0, 240, 255, 0.2),
+		inset 0 0 0 1px rgba(0, 240, 255, 0.35);
+}
+
+/* Midnight card elevation */
+:root[data-theme="midnight"] .bg-card {
+	box-shadow:
+		0 4px 16px rgba(0, 0, 0, 0.45),
+		inset 0 1px 0 rgba(56, 189, 248, 0.25);
+}
+
+/* Sunset card elevation */
+:root[data-theme="sunset"] .bg-card {
+	box-shadow:
+		0 4px 16px rgba(0, 0, 0, 0.45),
+		inset 0 1px 0 rgba(251, 146, 60, 0.25);
+}
+
+/* Aurora card elevation */
+:root[data-theme="aurora"] .bg-card {
+	box-shadow:
+		0 4px 16px rgba(0, 0, 0, 0.45),
+		inset 0 1px 0 rgba(52, 211, 153, 0.25);
+}
+
+/* Solid light: 100% opaque architectural white, zero desktop bleed */
+:root[data-theme="light"] .bg-island {
+	background-color: #ffffff;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+/* Glass-light: 74% translucent VisionOS crystal glass with native DWM backdrop refraction */
+:root[data-theme="glass-light"] .bg-island {
+	background-color: rgba(255, 255, 255, 0.74);
+	backdrop-filter: blur(28px) saturate(160%);
+	-webkit-backdrop-filter: blur(28px) saturate(160%);
+}
+
+/* Map white background fractions to clean subtle translucent dark surfaces */
+:root[data-light="true"] .bg-white\/3,
+:root[data-light="true"] .bg-white\/3\.5,
+:root[data-light="true"] .bg-white\/4,
+:root[data-light="true"] .bg-white\/5,
+:root[data-light="true"] .bg-white\/6 {
+	background-color: rgba(0, 0, 0, 0.04);
+}
+
+:root[data-light="true"] .bg-white\/7,
+:root[data-light="true"] .bg-white\/8,
+:root[data-light="true"] .bg-white\/9,
+:root[data-light="true"] .bg-white\/10 {
+	background-color: rgba(0, 0, 0, 0.07);
+}
+
+:root[data-light="true"] .bg-white\/12,
+:root[data-light="true"] .bg-white\/14,
+:root[data-light="true"] .bg-white\/15,
+:root[data-light="true"] .bg-white\/16,
+:root[data-light="true"] .bg-white\/18 {
+	background-color: rgba(0, 0, 0, 0.09);
+}
+
+:root[data-light="true"] .bg-white\/20,
+:root[data-light="true"] .bg-white\/25,
+:root[data-light="true"] .bg-white\/28,
+:root[data-light="true"] .bg-white\/30 {
+	background-color: rgba(0, 0, 0, 0.14);
+}
+
+/* Hover states */
+:root[data-light="true"] .hover\:bg-white\/5:hover,
+:root[data-light="true"] .hover\:bg-white\/8:hover,
+:root[data-light="true"] .hover\:bg-white\/9:hover,
+:root[data-light="true"] .hover\:bg-white\/10:hover,
+:root[data-light="true"] .hover\:bg-white\/15:hover {
+	background-color: rgba(0, 0, 0, 0.06);
+}
+
+/* Borders & Strokes */
+:root[data-light="true"] .stroke-white\/10,
+:root[data-light="true"] .border-white\/10 {
+	stroke: rgba(0, 0, 0, 0.12);
+	border-color: rgba(0, 0, 0, 0.12);
+}
+
+:root[data-light="true"] .shadow-\[inset_0_0_0_1px_rgba\(255\,255\,255\,0\.05\)\] {
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-light="true"] [class*="shadow-[0_0_0_1.5px"] {
+	box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+:root[data-light="true"] select option {
+	background-color: #ffffff;
+	color: #141417;
+}
+
+:root[data-light="true"] .hover\:text-white:hover {
+	color: #141417;
+}
+
+/* Resets live in `base`, so component and utility classes override them. */
+@layer base {
+	* {
+		box-sizing: border-box;
+	}
+
+	/* Preflight sets 1.5; the UI was drawn with the browser's `normal`. */
+	html {
+		line-height: normal;
+	}
+
+	html,
+	body,
+	#root {
+		margin: 0;
+		width: 100%;
+		height: 100%;
+		background: transparent;
+		overflow: hidden;
+		user-select: none;
+		cursor: default;
+	}
+
+	button {
+		font: inherit;
+		color: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+}
+
+/* The PiP and settings windows are opaque. */
+html:has([data-pip]),
+body:has([data-pip]) {
+	background: #000;
+}
+html:has([data-settings]),
+body:has([data-settings]) {
+	background: var(--island, #0c0c10);
+}
+
+/* Settings window: Supports both dynamic island theme matching and force-dark mode */
+html:root [data-settings][data-settings-force-dark="true"] {
+	--text: #f5f5f7;
+	--text-dim: rgba(245, 245, 247, 0.7);
+	--text-faint: rgba(245, 245, 247, 0.5);
+	--hairline: rgba(255, 255, 255, 0.08);
+	--card: rgba(255, 255, 255, 0.055);
+	--surface-control: rgba(255, 255, 255, 0.08);
+	color: #f5f5f7;
+}
+
+html:root [data-settings][data-settings-force-dark="true"] * {
+	--text: #f5f5f7;
+	--text-dim: rgba(245, 245, 247, 0.7);
+	--text-faint: rgba(245, 245, 247, 0.5);
+}
+
+html:root [data-settings][data-settings-force-dark="true"] .text-text {
+	color: #f5f5f7;
+}
+
+html:root [data-settings][data-settings-force-dark="true"] .text-text-dim {
+	color: rgba(245, 245, 247, 0.7);
+}
+
+html:root [data-settings][data-settings-force-dark="true"] .text-text-faint {
+	color: rgba(245, 245, 247, 0.5);
+}
+
+:root[data-light="true"] [data-settings] .bg-white\/3,
+:root[data-light="true"] [data-settings] .bg-white\/3\.5,
+:root[data-light="true"] [data-settings] .bg-white\/4,
+:root[data-light="true"] [data-settings] .bg-white\/5,
+:root[data-light="true"] [data-settings] .bg-white\/6,
+:root[data-light="true"] [data-settings] .bg-white\/7,
+:root[data-light="true"] [data-settings] .bg-white\/8,
+:root[data-light="true"] [data-settings] .bg-white\/10 {
+	background-color: rgba(255, 255, 255, 0.04);
+}
+
+/* Browser preview wallpaper (never applied inside Tauri). */
+body.preview {
+	background: radial-gradient(120% 90% at 80% 100%, #3b3a6b 0%, #16162a 55%, #0d0d17 100%);
+}

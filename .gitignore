@@ -1,0 +1,27 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.log
+.playwright-mcp
+
+.env
+
+*.tsbuildinfo
+
+website/.astro/
+
+.astro
+
+# Built plugin packages (`island-plugin index`); published as release assets, not committed
+examples/plugins/packages/
+
+# Local build artifacts
+*.dll
+*.exe
+Run-Dynamic-Island.cmd
+Build-Exe.cmd
+.xwin-cache/
+.xwin/
+package-lock.json
+
