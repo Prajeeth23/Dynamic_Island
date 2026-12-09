@@ -17,7 +17,10 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
-use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows::Win32::System::SystemInformation::{
+    GetLogicalProcessorInformation, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION,
+};
 
 use self::pdh::{Counter, Query};
 use super::activities::{self, Activity, ORANGE, RED};
@@ -123,6 +126,7 @@ struct MonitorState {
     /// Oldest first, one value per second.
     history: History,
     cores: usize,
+    physical_cores: Option<usize>,
 }
 
 struct Sampler {
@@ -183,6 +187,11 @@ impl Sampler {
     fn sample(&self) -> Sample {
         self.query.collect();
         let gpu = self.gpu.as_ref().and_then(|c| gpu_usage(&c.values()));
+        let active_luid = gpu.as_ref().and_then(|g| g.luid.as_deref());
+        let gpu_vram_used = self
+            .gpu_vram
+            .as_ref()
+            .and_then(|c| vram_for_adapter(&c.values(), active_luid));
         Sample {
             cpu: self
                 .cpu
@@ -193,9 +202,9 @@ impl Sampler {
                 self.cpu_base_mhz.as_ref().and_then(Counter::value),
                 self.cpu_perf_pct.as_ref().and_then(Counter::value),
             ),
-            gpu: gpu.as_ref().map(|(u, _)| round(*u)),
-            gpu_engine: gpu.and_then(|(_, e)| e),
-            gpu_vram_used: self.gpu_vram.as_ref().and_then(|c| vram_total(&c.values())),
+            gpu: gpu.as_ref().map(|g| round(g.util)),
+            gpu_engine: gpu.and_then(|g| g.engine),
+            gpu_vram_used,
             memory: memory(),
             down: self.down.as_ref().map(|c| network_total(&c.values())),
             up: self.up.as_ref().map(|c| network_total(&c.values())),
@@ -258,6 +267,42 @@ fn memory() -> Option<(u64, u64)> {
     ))
 }
 
+fn physical_cores() -> Option<usize> {
+    let mut len = 0u32;
+    let _ = unsafe { GetLogicalProcessorInformation(None, &mut len) };
+    let item_size = std::mem::size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION>();
+    if len == 0 || item_size == 0 {
+        return None;
+    }
+    let count = (len as usize).div_ceil(item_size);
+    let mut buf = vec![SYSTEM_LOGICAL_PROCESSOR_INFORMATION::default(); count];
+    unsafe { GetLogicalProcessorInformation(Some(buf.as_mut_ptr()), &mut len) }.ok()?;
+    let filled = (len as usize) / item_size;
+    let physical = buf[..filled]
+        .iter()
+        .filter(|info| info.Relationship == RelationProcessorCore)
+        .count();
+    (physical > 0).then_some(physical)
+}
+
+#[derive(Debug, PartialEq)]
+struct GpuReading {
+    util: f64,
+    engine: Option<String>,
+    luid: Option<String>,
+}
+
+fn extract_luid(instance: &str) -> Option<&str> {
+    let start = instance.find("luid_")?;
+    let rest = &instance[start..];
+    let end = rest
+        .find("_phys_")
+        .or_else(|| rest.find("_eng_"))
+        .unwrap_or(rest.len());
+    let luid = &rest[..end];
+    (!luid.is_empty()).then_some(luid)
+}
+
 fn engine_label(engine_key: &str) -> Option<String> {
     let (_, rest) = engine_key.split_once("_engtype_")?;
     let raw = rest.trim();
@@ -274,36 +319,64 @@ fn engine_label(engine_key: &str) -> Option<String> {
 
 /// Like Task Manager: each engine (3D, copy, video…) sums its processes'
 /// share, and the GPU is as busy as its busiest engine.
-fn gpu_usage(instances: &[(String, f64)]) -> Option<(f64, Option<String>)> {
+fn gpu_usage(instances: &[(String, f64)]) -> Option<GpuReading> {
     if instances.is_empty() {
         return None;
     }
     let mut engines: HashMap<&str, f64> = HashMap::new();
     for (name, value) in instances {
-        // `pid_1234_luid_0x…_0x…_phys_0_eng_3_engtype_3D` → the engine part.
-        let engine = name
-            .split_once("_luid_")
-            .map_or(name.as_str(), |(_, rest)| rest);
+        // `pid_1234_luid_0x…_0x…_phys_0_eng_3_engtype_3D` → `luid_0x…_0x…_phys_0_eng_3_engtype_3D`.
+        let engine = name.find("luid_").map_or(name.as_str(), |idx| &name[idx..]);
         *engines.entry(engine).or_default() += value.max(0.0);
     }
     let (busiest_key, max_util) = engines
         .into_iter()
         .max_by(|a, b| a.1.total_cmp(&b.1))?;
     let clamped = max_util.clamp(0.0, 100.0);
-    let label = if clamped >= 0.5 {
-        engine_label(busiest_key)
+    let (engine, luid) = if clamped >= 0.5 {
+        (
+            engine_label(busiest_key),
+            extract_luid(busiest_key).map(str::to_string),
+        )
     } else {
-        None
+        (None, None)
     };
-    Some((clamped, label))
+    Some(GpuReading {
+        util: clamped,
+        engine,
+        luid,
+    })
 }
 
-fn vram_total(instances: &[(String, f64)]) -> Option<u64> {
+/// Dedicated VRAM for the active GPU adapter (matched by LUID), or the single
+/// adapter using the most VRAM when the GPU is idle — avoids double-counting
+/// integrated + discrete GPUs on hybrid laptops.
+fn vram_for_adapter(instances: &[(String, f64)], active_luid: Option<&str>) -> Option<u64> {
     if instances.is_empty() {
         return None;
     }
-    let total: f64 = instances.iter().map(|(_, v)| v.max(0.0)).sum();
-    Some(total.round() as u64)
+    if let Some(target) = active_luid {
+        let mut matched = false;
+        let mut total = 0.0;
+        for (name, v) in instances {
+            if extract_luid(name) == Some(target) {
+                matched = true;
+                total += v.max(0.0);
+            }
+        }
+        if matched {
+            return Some(total.round() as u64);
+        }
+    }
+    let mut per_adapter: HashMap<&str, f64> = HashMap::new();
+    for (name, v) in instances {
+        let key = extract_luid(name).unwrap_or(name.as_str());
+        *per_adapter.entry(key).or_default() += v.max(0.0);
+    }
+    per_adapter
+        .into_values()
+        .max_by(f64::total_cmp)
+        .map(|v| v.round() as u64)
 }
 
 fn disk_active_percent(idle_pct: Option<f64>, disk_time_pct: Option<f64>) -> Option<f32> {
@@ -501,7 +574,7 @@ impl Ctx {
     }
 }
 
-fn snapshot(history: &VecDeque<Sample>, cores: usize) -> MonitorState {
+fn snapshot(history: &VecDeque<Sample>, cores: usize, physical_cores: Option<usize>) -> MonitorState {
     let last = history.back().cloned().unwrap_or_default();
     let percent = |(used, total): (u64, u64)| round(used as f64 * 100.0 / total.max(1) as f64);
     MonitorState {
@@ -531,6 +604,7 @@ fn snapshot(history: &VecDeque<Sample>, cores: usize) -> MonitorState {
             up: history.iter().map(|s| s.up.unwrap_or(0.0)).collect(),
         },
         cores,
+        physical_cores,
     }
 }
 
@@ -538,6 +612,7 @@ fn run(ctx: Arc<Ctx>) {
     let cores = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1);
+    let phys_cores = physical_cores();
     let mut sampler: Option<Sampler> = None;
     let mut standby: Option<Sampler> = None;
     let mut ticks: u32 = 0;
@@ -616,7 +691,7 @@ fn run(ctx: Arc<Ctx>) {
             }
         }
 
-        *ctx.state.lock().unwrap() = snapshot(&history, cores);
+        *ctx.state.lock().unwrap() = snapshot(&history, cores, phys_cores);
         if ctx.watching.load(Ordering::Relaxed) || ctx.setting(BUBBLE_KEY, false) {
             ctx.publish();
         }
@@ -684,18 +759,33 @@ mod tests {
                 40.0,
             ),
         ]);
-        assert_eq!(gpu_usage(&engines), Some((55.0, Some("3D".to_string()))));
+        assert_eq!(
+            gpu_usage(&engines),
+            Some(GpuReading {
+                util: 55.0,
+                engine: Some("3D".to_string()),
+                luid: Some("luid_0x0_0x1".to_string()),
+            })
+        );
         assert_eq!(gpu_usage(&[]), None);
         assert_eq!(
             gpu_usage(&named(&[
                 ("pid_1_luid_a_eng_0_engtype_VideoDecode", 70.0),
                 ("pid_2_luid_a_eng_0_engtype_VideoDecode", 60.0)
             ])),
-            Some((100.0, Some("Video".to_string())))
+            Some(GpuReading {
+                util: 100.0,
+                engine: Some("Video".to_string()),
+                luid: Some("luid_a".to_string()),
+            })
         );
         assert_eq!(
             gpu_usage(&named(&[("pid_1_luid_a_eng_0_engtype_3D", 0.1)])),
-            Some((0.1, None))
+            Some(GpuReading {
+                util: 0.1,
+                engine: None,
+                luid: None,
+            })
         );
     }
 
@@ -733,14 +823,20 @@ mod tests {
     }
 
     #[test]
-    fn vram_sums_positive_adapter_usage() {
-        assert_eq!(vram_total(&[]), None);
+    fn vram_matches_active_adapter_or_picks_largest() {
+        assert_eq!(vram_for_adapter(&[], None), None);
+        let adapters = named(&[
+            ("luid_0x0_0x1_phys_0", 3_200_000_000.0),
+            ("luid_0x0_0x2_phys_0", 400_000_000.0),
+        ]);
         assert_eq!(
-            vram_total(&named(&[
-                ("luid_0x0_phys_0", 1_500_000_000.0),
-                ("luid_0x0_phys_1", 500_000_000.0),
-            ])),
-            Some(2_000_000_000)
+            vram_for_adapter(&adapters, Some("luid_0x0_0x2")),
+            Some(400_000_000)
+        );
+        assert_eq!(vram_for_adapter(&adapters, None), Some(3_200_000_000));
+        assert_eq!(
+            extract_luid("pid_99_luid_0x0_0x1_phys_0_eng_0_engtype_3D"),
+            Some("luid_0x0_0x1")
         );
     }
 

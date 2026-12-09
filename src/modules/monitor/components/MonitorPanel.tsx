@@ -70,7 +70,11 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 					badge={state.cpuFreqGhz != null ? `${state.cpuFreqGhz.toFixed(2)} GHz` : `${state.cores}T`}
 					value={state.cpu == null ? "—" : `${Math.round(state.cpu)}`}
 					unit={state.cpu == null ? undefined : "%"}
-					detail={t("monitor.threads", { n: state.cores })}
+					detail={
+						state.physicalCores != null && state.physicalCores > 0 && state.physicalCores !== state.cores
+							? `${state.physicalCores}C · ${state.cores}T`
+							: t("monitor.threads", { n: state.cores })
+					}
 					color={cpuColor}
 					chart={<Sparkline values={state.history.cpu} color={cpuColor} max={100} />}
 				/>
@@ -177,7 +181,7 @@ function Tile({ icon, label, badge, badgeTitle, value, unit, detail, color, char
 	return (
 		<motion.div
 			whileHover={{ y: -2 }}
-			transition={{ duration: 0.18, ease: "easeOut" }}
+			transition={{ type: "spring", stiffness: 420, damping: 28 }}
 			className={cn(
 				"group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[18px] p-2.5 pb-0 transition-all duration-200 select-none",
 				"bg-card/75 dark:bg-white/[0.035] backdrop-blur-xl",

@@ -30,8 +30,8 @@ const DYNAMIC: Variant = {
 	tabBar: 46,
 	top: 0,
 	tabsAtBottom: false,
-	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
-	expandSpring: { type: "spring", stiffness: 330, damping: 27, mass: 0.9 },
+	shellSpring: { type: "spring", stiffness: 460, damping: 36, mass: 0.85 },
+	expandSpring: { type: "spring", stiffness: 380, damping: 32, mass: 0.85 },
 };
 
 /** Windows Island: a floating pill with a livelier bounce, tabs at the bottom. */
@@ -42,8 +42,8 @@ const WINDOWS: Variant = {
 	tabBar: 44,
 	top: 8,
 	tabsAtBottom: true,
-	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
-	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
+	shellSpring: { type: "spring", stiffness: 420, damping: 32, mass: 0.85 },
+	expandSpring: { type: "spring", stiffness: 350, damping: 28, mass: 0.85 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
 const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };

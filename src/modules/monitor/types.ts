@@ -22,6 +22,8 @@ export interface MonitorState {
 	history: { cpu: number[]; memory: number[]; gpu: number[]; down: number[]; up: number[] };
 	/** Logical processors. */
 	cores: number;
+	/** Physical CPU cores. */
+	physicalCores?: number | null;
 }
 
 export const MONITOR_PROVIDER = "monitor";

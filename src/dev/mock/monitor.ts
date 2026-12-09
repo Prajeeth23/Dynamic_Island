@@ -21,6 +21,7 @@ const state = provider("monitor", {
 	uptimeSecs: 14_820,
 	history: { ...history },
 	cores: 16,
+	physicalCores: 8,
 });
 
 /** One second of wobbling numbers; `load` pushes CPU/GPU up. */

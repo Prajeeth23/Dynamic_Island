@@ -97,9 +97,6 @@ export function Sparkline({
 					<stop offset="65%" stopColor={color} stopOpacity="0.08" />
 					<stop offset="100%" stopColor={color} stopOpacity="0" />
 				</linearGradient>
-				<filter id={`glow-${id}`} x="-20%" y="-20%" width="140%" height="140%">
-					<feDropShadow dx="0" dy="1" stdDeviation="1.5" floodColor={color} floodOpacity="0.35" />
-				</filter>
 			</defs>
 			<path d={areaD} fill={`url(#${id})`} />
 			{secondaryD && secondaryColor && (
@@ -118,10 +115,19 @@ export function Sparkline({
 				d={splineD}
 				fill="none"
 				stroke={color}
+				strokeWidth="4.5"
+				strokeOpacity="0.16"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				vectorEffect="non-scaling-stroke"
+			/>
+			<path
+				d={splineD}
+				fill="none"
+				stroke={color}
 				strokeWidth="1.8"
 				strokeLinecap="round"
 				strokeLinejoin="round"
-				filter={`url(#glow-${id})`}
 				vectorEffect="non-scaling-stroke"
 			/>
 			{/* Live pulsing telemetry endpoint indicator */}

@@ -67,20 +67,20 @@ export function Surface({
 			<AnimatePresence mode="popLayout" initial={false}>
 				<motion.div
 					key={contentKey}
-					className="absolute top-0 left-1/2 origin-top -translate-x-1/2"
+					className="absolute top-0 left-1/2 origin-top -translate-x-1/2 will-change-[transform,opacity]"
 					style={{ width: g.width, height: g.height }}
-					initial={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
+					initial={{ opacity: 0, scale: 0.97, y: -2 }}
 					animate={{
 						opacity: 1,
 						scale: 1,
-						filter: "blur(0px)",
-						transition: { duration: 0.32, delay: 0.06, ease: [0.2, 0.9, 0.3, 1] },
+						y: 0,
+						transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
 					}}
 					exit={{
 						opacity: 0,
-						scale: 0.94,
-						filter: "blur(8px)",
-						transition: { duration: 0.16, ease: "easeIn" },
+						scale: 0.98,
+						y: -1,
+						transition: { duration: 0.13, ease: [0.4, 0, 1, 1] },
 					}}
 				>
 					{children}
