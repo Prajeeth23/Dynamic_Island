@@ -39,6 +39,9 @@ describe("music short-form filtering", () => {
 		expect(
 			isBrowserShortForm(makeMusic({ appId: "firefox.exe", appName: "Firefox", artist: "TikTok", durationMs: 0 })),
 		).toBe(true);
+		const ig = makeMusic({ appId: "chrome.exe", appName: "Google Chrome", title: "Instagram", durationMs: 0 });
+		expect(isBrowserShortForm(ig)).toBe(true);
+		expect(musicActivityKey(ig, true)).toBeUndefined();
 	});
 
 	test("keeps normal browser videos and native music apps", () => {

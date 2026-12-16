@@ -1,7 +1,7 @@
 import type { MusicState } from "./hooks/useMusic";
 
 const BROWSER_RE = /\b(chrome|msedge|edge|firefox|brave|opera|vivaldi|arc|waterfox|zen|browser)\b/i;
-const SHORT_FORM_RE = /\b(reel|reels|shorts|tiktok)\b/i;
+const SHORT_FORM_RE = /\b(reel|reels|shorts|tiktok|instagram)\b/i;
 const SHORT_FORM_MAX_MS = 90_000;
 
 /**
