@@ -41,6 +41,7 @@ export function Island() {
 	const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
 	const [extraHeight, setExtraHeight] = useState(0);
 	const shellRef = useRef<HTMLDivElement>(null);
+	const lastOverflowRef = useRef<number | null>(null);
 
 	const big = mode === "expanded" || mode === "peek";
 	const hidden = mode === "hidden";
@@ -63,6 +64,7 @@ export function Island() {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reset overflow compensation on view/size change
 	useEffect(() => {
 		setExtraHeight(0);
+		lastOverflowRef.current = null;
 	}, [content.key, mode, baseHeight]);
 
 	const measureOverflow = useCallback(() => {
@@ -71,9 +73,12 @@ export function Island() {
 		if (shellRef.current.clientHeight < g.height - 2) return;
 		const overflow = Math.ceil(contentEl.scrollHeight - contentEl.clientHeight);
 		if (overflow > 2) {
+			// Stop ratcheting if a decorative child keeps reporting the exact same overflow after expansion.
+			if (extraHeight > 0 && lastOverflowRef.current !== null && overflow >= lastOverflowRef.current) return;
+			lastOverflowRef.current = overflow;
 			setExtraHeight((prev) => Math.min(prev + overflow, Math.max(0, 560 - baseBigSize.height)));
 		}
-	}, [big, contentEl, g.height, baseBigSize]);
+	}, [big, contentEl, g.height, baseBigSize, extraHeight]);
 
 	useEffect(() => {
 		if (!big || !contentEl) return;

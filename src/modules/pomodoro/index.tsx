@@ -97,7 +97,7 @@ export const pomodoroModule: IslandModule = {
 					onSetDuration={setCustomDuration}
 				/>
 			),
-			expandedSize: { width: 560, height: 165 },
+			expandedSize: { width: 560, height: 196 },
 			activityKey: timer.done && timer.doneAt ? `pomo-done:${timer.doneAt}` : undefined,
 			attention: timer.done,
 			forceExpanded: timer.done,

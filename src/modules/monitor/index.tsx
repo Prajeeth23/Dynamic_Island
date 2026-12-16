@@ -30,7 +30,7 @@ export const monitorModule: IslandModule = {
 			icon: <ActivityIcon size={14} color={MONITOR_GREEN} />,
 			ambient: showBubble && state?.cpu != null ? <MonitorBubble state={state} /> : undefined,
 			expanded: <MonitorPanel state={state} />,
-			expandedSize: { width: 560, height: 174 },
+			expandedSize: { width: 560, height: 184 },
 		};
 	},
 };

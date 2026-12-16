@@ -55,12 +55,12 @@ export function PomodoroPanel({
 
 	return (
 		<div
-			className="group relative flex h-full flex-col justify-between p-2 select-none"
+			className="group relative flex h-full flex-col justify-between gap-2 p-1.5 select-none"
 			onClick={(e) => e.stopPropagation()}
 		>
-			{/* Atmospheric Phase Glow - sinks organically into the notch body without box boundaries */}
+			{/* Atmospheric Phase Glow - contained within panel bounds so scrollHeight never overflows */}
 			<div
-				className="pointer-events-none absolute -inset-6 transition-opacity duration-700 ease-out"
+				className="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-700 ease-out"
 				style={{
 					background: `radial-gradient(circle at 18% 40%, ${accent}${timer.running ? "24" : "10"} 0%, ${accent}${timer.running ? "0c" : "04"} 42%, transparent 70%)`,
 				}}
@@ -69,7 +69,7 @@ export function PomodoroPanel({
 			{/* Phase Selection Tabs & Daily Rounds */}
 			<div className="relative z-10 flex items-center justify-between gap-2 pb-1.5">
 				{/* VisionOS Segmented Glass Phase Switcher */}
-				<div className="flex items-center gap-1 rounded-full bg-white/[0.05] dark:bg-white/[0.04] backdrop-blur-md border border-white/[0.08] p-1 shadow-inner">
+				<div className="flex items-center gap-1 rounded-full bg-white/[0.05] dark:bg-white/[0.04] border border-white/[0.08] p-1 shadow-inner">
 					<PhaseButton
 						active={timer.phase === "work"}
 						color="#FF6358"
@@ -101,7 +101,7 @@ export function PomodoroPanel({
 			</div>
 
 			{/* Center Body: Luminous Ring + Cycle Status + Controls */}
-			<div className="relative z-10 flex items-center justify-between gap-6 px-3 py-1">
+			<div className="relative z-10 flex items-center justify-between gap-4 px-2 py-0.5">
 				{/* Luminous Progress Ring with Centered Time */}
 				<div className="relative flex items-center gap-4.5">
 					<div className="relative grid size-24 place-items-center flex-none">
@@ -111,9 +111,6 @@ export function PomodoroPanel({
 									<stop offset="0%" stopColor={accent} stopOpacity="0.85" />
 									<stop offset="100%" stopColor={accent} stopOpacity="1" />
 								</linearGradient>
-								<filter id={`glow-${gradientId}`} x="-20%" y="-20%" width="140%" height="140%">
-									<feDropShadow dx="0" dy="0" stdDeviation="2.5" floodColor={accent} floodOpacity="0.45" />
-								</filter>
 							</defs>
 							{/* Track Ring */}
 							<circle
@@ -135,7 +132,6 @@ export function PomodoroPanel({
 								strokeDashoffset={strokeDashoffset}
 								strokeLinecap="round"
 								fill="transparent"
-								filter={`url(#glow-${gradientId})`}
 								className="transition-[stroke-dashoffset] duration-500 ease-linear"
 							/>
 						</svg>
@@ -173,7 +169,7 @@ export function PomodoroPanel({
 									)}
 								/>
 							))}
-							<span className="ml-1 text-[10.5px] font-medium text-text-dim tabular-nums">
+							<span className="ml-1 whitespace-nowrap text-[10.5px] font-medium text-text-dim tabular-nums">
 								{t("pomodoro.cycleProgress", { cur: timer.rounds % 4 || (timer.rounds > 0 ? 4 : 1), total: 4 })}
 							</span>
 						</div>
@@ -212,7 +208,7 @@ export function PomodoroPanel({
 							boxShadow: timer.running ? "none" : `0 4px 16px ${accent}45`,
 						}}
 						className={cn(
-							"flex h-10 items-center gap-2 rounded-2xl px-5 text-[13px] font-bold text-white backdrop-blur-md transition-all duration-200 hover:brightness-110 cursor-pointer",
+							"flex h-10 items-center gap-2 rounded-2xl px-5 text-[13px] font-bold text-white transition-all duration-200 hover:brightness-110 cursor-pointer",
 							timer.running && "text-text border border-white/10",
 						)}
 					>
@@ -237,7 +233,7 @@ export function PomodoroPanel({
 						type="button"
 						onClick={onSkip}
 						title={t("pomodoro.actions.skip")}
-						className="grid size-10 place-items-center rounded-2xl bg-white/[0.06] dark:bg-white/[0.05] border border-hairline/80 text-text-dim backdrop-blur-md transition-all hover:bg-white/[0.12] hover:text-text active:scale-95 cursor-pointer"
+						className="grid size-10 place-items-center rounded-2xl bg-white/[0.06] dark:bg-white/[0.05] border border-hairline/80 text-text-dim transition-all hover:bg-white/[0.12] hover:text-text active:scale-95 cursor-pointer"
 					>
 						<SkipForwardIcon size={14} />
 					</button>
@@ -246,7 +242,7 @@ export function PomodoroPanel({
 						type="button"
 						onClick={onReset}
 						title={t("pomodoro.actions.reset")}
-						className="grid size-10 place-items-center rounded-2xl bg-white/[0.06] dark:bg-white/[0.05] border border-hairline/80 text-text-dim backdrop-blur-md transition-all hover:bg-white/[0.12] hover:text-text active:scale-95 cursor-pointer"
+						className="grid size-10 place-items-center rounded-2xl bg-white/[0.06] dark:bg-white/[0.05] border border-hairline/80 text-text-dim transition-all hover:bg-white/[0.12] hover:text-text active:scale-95 cursor-pointer"
 					>
 						<RotateCcwIcon size={14} />
 					</button>
