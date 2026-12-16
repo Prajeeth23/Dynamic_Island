@@ -11,6 +11,43 @@ import { hydrationGoal, hydrationInterval, hydrationSettings, hydrationSnooze } 
 
 const MINUTE = 60_000;
 
+function playWaterChime() {
+	try {
+		const AudioCtx = window.AudioContext || window.webkitAudioContext;
+		if (!AudioCtx) return;
+		const ctx = new AudioCtx();
+		const now = ctx.currentTime;
+
+		const osc1 = ctx.createOscillator();
+		const osc2 = ctx.createOscillator();
+		const gain = ctx.createGain();
+
+		osc1.type = "sine";
+		osc1.frequency.setValueAtTime(659.25, now);
+		osc1.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+
+		osc2.type = "sine";
+		osc2.frequency.setValueAtTime(880, now + 0.14);
+
+		gain.gain.setValueAtTime(0.14, now);
+		gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+
+		osc1.connect(gain);
+		osc2.connect(gain);
+		gain.connect(ctx.destination);
+
+		osc1.start(now);
+		osc2.start(now + 0.14);
+		osc1.stop(now + 0.9);
+		osc2.stop(now + 0.9);
+		osc2.onended = () => {
+			ctx.close().catch(() => {});
+		};
+	} catch {
+		// Guard against browser autoplay policy restrictions
+	}
+}
+
 /**
  * Keeps just the deadline in state and uses one timeout to wake the island at
  * zero. The text components tick locally, avoiding an island-wide re-render
@@ -102,21 +139,33 @@ export const hydrationModule: IslandModule = {
 		const snooze = useSetting(hydrationSnooze);
 		const goal = useSetting(hydrationGoal);
 		const timer = useHydrationTimer(interval, snooze, autoStart, enabled);
+		const alertedDeadline = useRef<number | null>(null);
+
+		useEffect(() => {
+			if (timer.due && timer.deadline && alertedDeadline.current !== timer.deadline) {
+				alertedDeadline.current = timer.deadline;
+				playWaterChime();
+			}
+		}, [timer.due, timer.deadline]);
 
 		return {
 			active: timer.due,
 			priority: 65,
 			accent: "#45c4e6",
-			icon: <DropletIcon size={14} />,
+			icon: <DropletIcon size={15} color="#38bdf8" />,
 			compact: timer.due
 				? {
 						left: (
 							<span className="flex items-center gap-2 text-[13px] font-[650]">
-								<DropletIcon size={14} />
+								<DropletIcon size={15} color="#38bdf8" />
 								{t("hydration.titleDue")}
 							</span>
 						),
-						right: <span className="text-[12px] font-medium text-text-dim">{t("hydration.reminder")}</span>,
+						right: (
+							<span className="text-[12px] font-semibold text-sky-500 dark:text-sky-400">
+								{t("hydration.reminder")}
+							</span>
+						),
 						width: 265,
 					}
 				: undefined,
@@ -134,7 +183,7 @@ export const hydrationModule: IslandModule = {
 					onPause={timer.pause}
 				/>
 			),
-			expandedSize: { width: 560, height: 112 },
+			expandedSize: { width: 560, height: 152 },
 			// This changes exactly once per reminder and lets the shared controller
 			// expand the module without changing any other island interaction.
 			activityKey: timer.due ? `due:${timer.deadline}` : undefined,

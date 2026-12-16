@@ -255,7 +255,7 @@
 
   // Hydration reminder module
   hydration: {
-    title: "Hydration reminder",
+    title: "Water",
     reminder: "Time to hydrate",
     titleDue: "Have some water",
     message: "A small break now helps you stay refreshed.",

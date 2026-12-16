@@ -1,10 +1,9 @@
-import { CheckIcon, DropletIcon, MinusIcon, PauseIcon, PlayIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useCallback, useState } from "react";
-import { cn } from "../../../core/cn";
-import { useT } from "../../../core/i18n";
-import { useNow } from "../../ai-agents/common/format";
+import { useCallback, useRef, useState } from "react";
+import { useLocale, useT } from "../../../core/i18n";
 
 const STORAGE_KEY = "hydration.dailyIntake";
+const RING_RADIUS = 37;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function getTodayStr() {
 	const d = new Date();
@@ -30,6 +29,8 @@ function useDailyWaterIntake() {
 		return 0;
 	});
 
+	const historyRef = useRef<number[]>([]);
+
 	const persist = useCallback((next: number) => {
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({ date: getTodayStr(), count: next }));
@@ -38,10 +39,11 @@ function useDailyWaterIntake() {
 		}
 	}, []);
 
-	const addGlass = useCallback(
-		(delta = 1) => {
+	const logAmount = useCallback(
+		(amount: number) => {
+			historyRef.current.push(amount);
 			setIntake((prev) => {
-				const next = Math.max(0, prev + delta);
+				const next = Math.max(0, prev + amount);
 				persist(next);
 				return next;
 			});
@@ -49,15 +51,20 @@ function useDailyWaterIntake() {
 		[persist],
 	);
 
-	return { intake, addGlass };
+	const undo = useCallback(() => {
+		const last = historyRef.current.pop() ?? 1;
+		setIntake((prev) => {
+			const next = Math.max(0, prev - last);
+			persist(next);
+			return next;
+		});
+	}, [persist]);
+
+	return { intake, logAmount, undo };
 }
 
-function remainingLabel(deadline: number, now: number) {
-	const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	const rest = String(seconds % 60).padStart(2, "0");
-	return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+function formatClockTime(timestamp: number, locale: string) {
+	return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(timestamp);
 }
 
 export function HydrationPanel({
@@ -82,129 +89,145 @@ export function HydrationPanel({
 	onPause: () => void;
 }) {
 	const t = useT();
-	const now = useNow(1000, !!deadline && !due);
+	const locale = useLocale();
 	const running = !!deadline && !due;
 	const paused = pausedRemaining !== null;
-	const pausedLabel = pausedRemaining === null ? null : remainingLabel(Date.now() + pausedRemaining, Date.now());
 
-	const { intake, addGlass } = useDailyWaterIntake();
-	const progressPct = Math.min(100, Math.max(0, Math.round((intake / Math.max(1, goal)) * 100)));
-
-	const handleConfirm = () => {
-		addGlass(1);
-		onConfirm();
-	};
-
-	const secondaryBtn =
-		"flex h-8.5 items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 text-[12px] font-medium text-text-dim transition-colors hover:text-text active:scale-97 cursor-pointer";
-	const secondaryIconBtn =
-		"grid size-8.5 place-items-center rounded-xl border border-hairline bg-card text-text-dim transition-colors hover:text-text active:scale-97 cursor-pointer";
-	const primaryBtn =
-		"flex h-8.5 items-center gap-1.5 rounded-xl bg-text px-3.5 text-[12px] font-semibold text-island transition-opacity hover:opacity-90 active:scale-97 cursor-pointer";
+	const { intake, logAmount, undo } = useDailyWaterIntake();
+	const safeGoal = Math.max(1, goal);
+	const progressPct = Math.min(100, Math.max(0, Math.round((intake / safeGoal) * 100)));
+	const dashOffset = RING_CIRCUMFERENCE * (1 - progressPct / 100);
 
 	return (
 		<div
-			className="flex h-full items-center justify-between gap-4 px-2 select-none"
+			className="flex h-full items-center gap-6 px-4 py-2 select-none"
 			data-due={due || undefined}
 			onClick={(e) => e.stopPropagation()}
 		>
-			{/* Left: Classic Icon Tile */}
-			<div
-				className={cn(
-					"grid size-11 flex-none place-items-center rounded-xl border border-hairline bg-card transition-colors",
-					due ? "text-text" : "text-text-dim",
-				)}
-			>
-				<DropletIcon size={20} strokeWidth={1.9} />
+			{/* Left: Circular Progress Ring */}
+			<div className="relative grid size-22 flex-none place-items-center">
+				<svg className="size-22 -rotate-90" viewBox="0 0 88 88" aria-hidden="true">
+					<circle
+						cx="44"
+						cy="44"
+						r={RING_RADIUS}
+						strokeWidth="6"
+						fill="transparent"
+						className="stroke-black/10 dark:stroke-[#102736]"
+					/>
+					<circle
+						cx="44"
+						cy="44"
+						r={RING_RADIUS}
+						stroke="#38bdf8"
+						strokeWidth="6"
+						strokeDasharray={RING_CIRCUMFERENCE}
+						strokeDashoffset={dashOffset}
+						strokeLinecap="round"
+						fill="transparent"
+						className="transition-[stroke-dashoffset] duration-500 ease-out"
+					/>
+				</svg>
+				<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+					<span className="text-[26px]/[1] font-extrabold tracking-tight text-text tabular-nums">{intake}</span>
+					<span className="mt-1 text-[9.5px] font-bold tracking-[0.06em] text-text-dim uppercase">GLASSES</span>
+				</div>
 			</div>
 
-			{/* Center: Status, Countdown & Classic Progress/Stepper */}
-			<div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-				<span className="text-[11.5px] font-medium text-text-dim">
-					{due ? t("hydration.reminder") : paused ? t("hydration.paused") : t("hydration.next")}
+			{/* Right: Tracker Details & Controls */}
+			<div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+				{due ? (
+					<span className="flex items-center gap-1.5 text-[15.5px]/[1.2] font-bold tracking-tight text-sky-500 dark:text-sky-400">
+						<span className="size-2 rounded-full bg-sky-400 animate-pulse" />
+						Time to drink water
+					</span>
+				) : (
+					<span className="text-[15.5px]/[1.2] font-bold tracking-tight text-text">Hydration Tracker</span>
+				)}
+
+				<span className="text-[12.5px]/[1.35] font-medium text-text-dim tabular-nums">
+					{t("hydration.glasses", { count: intake, total: goal })} ({progressPct}%)
 				</span>
 
-				<div className="flex items-baseline gap-2.5">
-					<span className="text-[22px]/[1.15] font-semibold tracking-tight text-text tabular-nums">
-						{due
-							? t("hydration.titleDue")
-							: running
-								? remainingLabel(deadline, now)
-								: (pausedLabel ?? t("hydration.paused"))}
-					</span>
-					<span className="whitespace-nowrap text-[12px] font-medium text-text-dim tabular-nums">
-						{t("hydration.glasses", { count: intake, total: goal })}
-					</span>
+				<div className="flex items-center gap-2 text-[12px]/[1.35] font-medium text-text-dim">
+					{due ? (
+						<span className="text-sky-600 dark:text-sky-300">Take a sip and log it below</span>
+					) : running && deadline ? (
+						<>
+							<span>Next reminder at {formatClockTime(deadline, locale)}</span>
+							<button
+								type="button"
+								onClick={onPause}
+								className="text-[11px] text-text-faint hover:text-text cursor-pointer"
+							>
+								{t("hydration.pause")}
+							</button>
+						</>
+					) : paused ? (
+						<>
+							<span>{t("hydration.paused")}</span>
+							<button
+								type="button"
+								onClick={onResume}
+								className="text-[11px] font-semibold text-sky-500 dark:text-sky-400 hover:underline cursor-pointer"
+							>
+								{t("hydration.resume")}
+							</button>
+						</>
+					) : (
+						<>
+							<span>Reminder off</span>
+							<button
+								type="button"
+								onClick={onStart}
+								className="text-[11px] font-semibold text-sky-500 dark:text-sky-400 hover:underline cursor-pointer"
+							>
+								{t("hydration.start")}
+							</button>
+						</>
+					)}
 				</div>
 
-				<div className="mt-0.5 flex items-center gap-2">
-					<div className="h-1 w-40 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-						<div
-							className="h-full rounded-full bg-text/75 transition-[width] duration-300 ease-out"
-							style={{ width: `${progressPct}%` }}
-						/>
-					</div>
-
-					<div className="flex items-center gap-1">
+				<div className="mt-2 flex items-center gap-2">
+					<button
+						type="button"
+						onClick={() => {
+							logAmount(1);
+							if (due) onConfirm();
+						}}
+						className="h-8.5 rounded-xl bg-[#a5b4fc] px-3.5 text-[12.5px] font-semibold text-[#0b1020] transition-opacity hover:opacity-90 active:scale-96 cursor-pointer"
+					>
+						+1 Glass
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							logAmount(2);
+							if (due) onConfirm();
+						}}
+						className="h-8.5 rounded-xl border border-hairline bg-black/8 dark:bg-white/[0.08] px-3.5 text-[12.5px] font-semibold text-text transition-colors hover:bg-black/12 dark:hover:bg-white/[0.13] active:scale-96 cursor-pointer"
+					>
+						+Bottle
+					</button>
+					{due ? (
+						<button
+							type="button"
+							onClick={onSnooze}
+							className="h-8.5 rounded-xl border border-hairline bg-black/6 dark:bg-white/[0.06] px-3 text-[12.5px] font-medium text-text-dim transition-colors hover:text-text active:scale-96 cursor-pointer"
+						>
+							{t("hydration.snooze.action")}
+						</button>
+					) : (
 						<button
 							type="button"
 							disabled={intake <= 0}
-							onClick={() => addGlass(-1)}
-							title="Remove 1 glass"
-							className="grid size-5.5 place-items-center rounded-md border border-hairline bg-card text-text-dim transition-colors enabled:hover:text-text disabled:opacity-35 cursor-pointer disabled:cursor-default"
+							onClick={undo}
+							className="h-8.5 rounded-xl border border-hairline bg-black/6 dark:bg-white/[0.06] px-3 text-[12.5px] font-medium text-text-dim transition-colors enabled:hover:text-text disabled:opacity-40 active:scale-96 cursor-pointer disabled:cursor-default"
 						>
-							<MinusIcon size={11} strokeWidth={2.2} />
+							Undo
 						</button>
-						<button
-							type="button"
-							onClick={() => addGlass(1)}
-							title={t("hydration.logGlass")}
-							className="grid size-5.5 place-items-center rounded-md border border-hairline bg-card text-text-dim transition-colors hover:text-text cursor-pointer"
-						>
-							<PlusIcon size={11} strokeWidth={2.2} />
-						</button>
-					</div>
+					)}
 				</div>
-			</div>
-
-			{/* Right: Classic Monochrome Action Controls */}
-			<div className="flex flex-none items-center gap-2">
-				{due ? (
-					<>
-						<button type="button" onClick={onSnooze} className={secondaryBtn}>
-							{t("hydration.snooze.action")}
-						</button>
-						<button type="button" onClick={handleConfirm} className={primaryBtn}>
-							<CheckIcon size={13} strokeWidth={2.5} />
-							<span>{t("hydration.confirm")}</span>
-						</button>
-					</>
-				) : running ? (
-					<>
-						<button type="button" onClick={onStart} title={t("hydration.reset")} className={secondaryIconBtn}>
-							<RotateCcwIcon size={13} />
-						</button>
-						<button type="button" onClick={onPause} className={secondaryBtn}>
-							<PauseIcon size={12} fill="currentColor" />
-							<span>{t("hydration.pause")}</span>
-						</button>
-					</>
-				) : paused ? (
-					<>
-						<button type="button" onClick={onStart} title={t("hydration.reset")} className={secondaryIconBtn}>
-							<RotateCcwIcon size={13} />
-						</button>
-						<button type="button" onClick={onResume} className={primaryBtn}>
-							<PlayIcon size={12} fill="currentColor" />
-							<span>{t("hydration.resume")}</span>
-						</button>
-					</>
-				) : (
-					<button type="button" onClick={onStart} className={primaryBtn}>
-						<PlayIcon size={12} fill="currentColor" />
-						<span>{t("hydration.start")}</span>
-					</button>
-				)}
 			</div>
 		</div>
 	);
