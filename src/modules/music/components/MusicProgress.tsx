@@ -122,7 +122,7 @@ export function MusicProgress({ position, duration, canSeek, accentGradient }: M
 				{/* Floating Scrub Preview Tooltip */}
 				{canSeek && active && previewRatio !== null && previewTime !== null && (
 					<div
-						className="pointer-events-none absolute -top-5.5 -translate-x-1/2 rounded-md bg-island/95 border border-hairline px-1.5 py-0.5 text-[10px] font-mono font-semibold text-text shadow-md backdrop-blur-md tabular-nums"
+						className="pointer-events-none absolute -top-5.5 -translate-x-1/2 rounded-md bg-island/95 border border-hairline px-1.5 py-0.5 text-[10px] font-mono font-semibold text-text shadow-md tabular-nums"
 						style={{ left: `${Math.min(96, Math.max(4, previewRatio * 100))}%` }}
 					>
 						{formatTime(previewTime)}

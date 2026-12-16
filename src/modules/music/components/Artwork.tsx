@@ -72,9 +72,9 @@ export function Artwork({
 					<motion.div
 						key={trackKey ?? src ?? "none"}
 						className="absolute inset-0 grid place-items-center bg-cover bg-center text-text-faint"
-						initial={{ opacity: 0, scale: 0.88, filter: "blur(6px)" }}
-						animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-						exit={{ opacity: 0, scale: 0.84, filter: "blur(6px)" }}
+						initial={{ opacity: 0, scale: 0.88 }}
+						animate={{ opacity: 1, scale: 1 }}
+						exit={{ opacity: 0, scale: 0.84 }}
 						transition={{ duration: 0.42, ease: [0.2, 0.9, 0.3, 1] }}
 						style={
 							vinyl

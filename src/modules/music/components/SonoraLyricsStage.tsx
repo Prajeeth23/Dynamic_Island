@@ -62,9 +62,9 @@ export function SonoraLyricsStage({ lines, activeIndex, canSeek, cinematic = fal
 							e.stopPropagation();
 							seekTo(current.timeMs);
 						}}
-						initial={{ opacity: 0, y: 6, filter: "blur(3px)" }}
-						animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-						exit={{ opacity: 0, y: -6, filter: "blur(3px)" }}
+						initial={{ opacity: 0, y: 6 }}
+						animate={{ opacity: 1, y: 0 }}
+						exit={{ opacity: 0, y: -6 }}
 						transition={{ duration: 0.24, ease: [0.2, 0.9, 0.3, 1] }}
 						className={cn(
 							"truncate text-left font-bold tracking-tight transition-colors",

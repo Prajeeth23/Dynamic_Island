@@ -133,7 +133,7 @@ export function VolumeSliders({ music }: { music: MusicState | undefined }) {
 					</button>
 
 					{showDeviceRouter && (
-						<div className="absolute right-0 bottom-full mb-2 flex max-h-56 w-60 flex-col gap-1 overflow-y-auto rounded-2xl bg-island p-2 shadow-2xl backdrop-blur-2xl border border-hairline z-50 text-text">
+						<div className="absolute right-0 bottom-full mb-2 flex max-h-56 w-60 flex-col gap-1 overflow-y-auto rounded-2xl bg-island/95 p-2 shadow-2xl border border-hairline z-50 text-text">
 							<div className="flex items-center justify-between px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-text-faint">
 								<span>{t("music.audioOutput")}</span>
 								<span className="text-[9px] font-medium lowercase opacity-70">
@@ -192,7 +192,7 @@ export function VolumeSliders({ music }: { music: MusicState | undefined }) {
 					</button>
 
 					{showMixer && (
-						<div className="absolute right-0 bottom-full mb-2 flex max-h-56 w-60 flex-col gap-1.5 overflow-y-auto rounded-2xl bg-island p-2 shadow-2xl backdrop-blur-xl border border-hairline z-50 text-text">
+						<div className="absolute right-0 bottom-full mb-2 flex max-h-56 w-60 flex-col gap-1.5 overflow-y-auto rounded-2xl bg-island/95 p-2 shadow-2xl border border-hairline z-50 text-text">
 							<span className="px-1.5 text-[11px] font-semibold text-text-faint">
 								{t("music.mixer") || "Audio mixer"}
 							</span>

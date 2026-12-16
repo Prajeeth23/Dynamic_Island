@@ -102,7 +102,7 @@ export function HydrationPanel({
 					transition={{ duration: 0.2 }}
 					className={cn(
 						"relative flex h-[78px] w-[52px] flex-col justify-end overflow-hidden rounded-[20px] p-1 transition-all duration-300",
-						"bg-card/70 dark:bg-white/[0.04] backdrop-blur-xl",
+						"bg-card/75 dark:bg-white/[0.04]",
 						"border border-hairline/80 dark:border-white/[0.12]",
 						"shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_16px_rgba(0,0,0,0.18)]",
 						due && "shadow-[0_0_24px_rgba(56,189,248,0.45)] border-cyan-400/50",
@@ -211,7 +211,7 @@ export function HydrationPanel({
 						<button
 							type="button"
 							onClick={onSnooze}
-							className="flex h-9 items-center rounded-xl border border-hairline bg-card/80 px-3.5 text-[12px] font-semibold text-text-dim backdrop-blur-md transition-all hover:bg-card hover:text-text active:scale-95 cursor-pointer"
+							className="flex h-9 items-center rounded-xl border border-hairline bg-card/85 px-3.5 text-[12px] font-semibold text-text-dim transition-all hover:bg-card hover:text-text active:scale-95 cursor-pointer"
 						>
 							{t("hydration.snooze.action")}
 						</button>
@@ -228,7 +228,7 @@ export function HydrationPanel({
 					<button
 						type="button"
 						onClick={onPause}
-						className="flex h-9 items-center gap-1.5 rounded-xl border border-hairline bg-card/80 px-3.5 text-[12px] font-semibold text-text-dim backdrop-blur-md transition-all hover:bg-card hover:text-text active:scale-95 cursor-pointer"
+						className="flex h-9 items-center gap-1.5 rounded-xl border border-hairline bg-card/85 px-3.5 text-[12px] font-semibold text-text-dim transition-all hover:bg-card hover:text-text active:scale-95 cursor-pointer"
 					>
 						<PauseIcon size={13} fill="currentColor" />
 						<span>{t("hydration.pause")}</span>
@@ -239,7 +239,7 @@ export function HydrationPanel({
 							type="button"
 							onClick={onStart}
 							title={t("hydration.reset")}
-							className="grid size-9 place-items-center rounded-xl border border-hairline bg-card/80 text-text-dim backdrop-blur-md transition-all hover:bg-card hover:text-text active:scale-95 cursor-pointer"
+							className="grid size-9 place-items-center rounded-xl border border-hairline bg-card/85 text-text-dim transition-all hover:bg-card hover:text-text active:scale-95 cursor-pointer"
 						>
 							<RotateCcwIcon size={13} />
 						</button>

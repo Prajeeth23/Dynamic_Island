@@ -317,7 +317,7 @@ function MusicPanelContent({
 
 						{pinned && (
 							<span
-								className="absolute inset-x-1 bottom-1 cursor-pointer rounded-[9px] bg-black/75 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white shadow-md backdrop-blur-md transition-all duration-200 hover:bg-black/90"
+								className="absolute inset-x-1 bottom-1 cursor-pointer rounded-[9px] bg-black/80 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white shadow-md transition-colors duration-200 hover:bg-black/95"
 								title={t("music.unpin")}
 								onClick={(e) => {
 									e.stopPropagation();
@@ -342,9 +342,9 @@ function MusicPanelContent({
 								<AnimatePresence mode="popLayout" initial={false}>
 									<motion.div
 										key={`${session.metadata.title}|${session.metadata.artist}`}
-										initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
-										animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-										exit={{ opacity: 0, y: -6, filter: "blur(4px)" }}
+										initial={{ opacity: 0, y: 6 }}
+										animate={{ opacity: 1, y: 0 }}
+										exit={{ opacity: 0, y: -6 }}
 										transition={{ duration: 0.28, ease: [0.2, 0.9, 0.3, 1] }}
 										className="min-w-0"
 									>

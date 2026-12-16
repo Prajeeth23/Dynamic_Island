@@ -71,10 +71,9 @@ function CompactLeftContent({
 			/>
 			{/* Mini Fluid Splash Echo */}
 			<div
-				className="pointer-events-none absolute -inset-1.5 -z-10 rounded-full opacity-35 transition-all duration-700"
+				className="pointer-events-none absolute inset-0 -z-10 rounded-full opacity-35 transition-[background,opacity] duration-700"
 				style={{
 					background: "var(--music-fluid-mesh, var(--music-surface-wash))",
-					filter: "blur(6px)",
 				}}
 				aria-hidden="true"
 			/>
@@ -113,9 +112,9 @@ function CompactLeftContent({
 				<motion.div
 					key={`${music.title}|${music.artist}`}
 					className="flex max-w-48 min-w-0 flex-col leading-tight"
-					initial={{ opacity: 0, y: 5, filter: "blur(3px)" }}
-					animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-					exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+					initial={{ opacity: 0, y: 5 }}
+					animate={{ opacity: 1, y: 0 }}
+					exit={{ opacity: 0, y: -5 }}
 					transition={{ duration: 0.2 }}
 				>
 					<Marquee

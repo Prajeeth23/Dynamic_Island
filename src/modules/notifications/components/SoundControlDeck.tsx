@@ -83,7 +83,7 @@ export function SoundControlDeck() {
 	return (
 		<div
 			ref={menuRef}
-			className="relative mb-2.5 flex flex-col gap-2 rounded-2xl border border-hairline bg-card/65 p-2.5 shadow-xs backdrop-blur-md"
+			className="relative mb-2.5 flex flex-col gap-2 rounded-2xl border border-hairline bg-card/75 p-2.5 shadow-xs"
 		>
 			<div className="flex items-center justify-between gap-2">
 				{/* Audio Output Endpoint Selector */}

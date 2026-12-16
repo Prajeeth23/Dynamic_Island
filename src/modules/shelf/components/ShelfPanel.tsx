@@ -138,7 +138,7 @@ export function ShelfPanel({ state }: { state: ShelfState | undefined }) {
 					)}
 
 					{/* Grid / List View Toggle */}
-					<div className="flex items-center rounded-lg bg-white/[0.05] dark:bg-white/[0.04] p-0.5 border border-hairline/80 backdrop-blur-md">
+					<div className="flex items-center rounded-lg bg-white/[0.05] dark:bg-white/[0.04] p-0.5 border border-hairline/80">
 						<button
 							type="button"
 							className={cn(
@@ -177,10 +177,10 @@ export function ShelfPanel({ state }: { state: ShelfState | undefined }) {
 			</div>
 
 			{/* Main Dropzone / Items Container */}
-			<div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-card/75 dark:bg-white/[0.035] backdrop-blur-xl border border-hairline/80 dark:border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08)]">
+			<div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-card/80 dark:bg-white/[0.035] border border-hairline/80 dark:border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08)]">
 				{/* Elastic VisionOS Drop Target Overlay */}
 				{dragging && (
-					<div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-2xl bg-[#64D2FF]/12 backdrop-blur-md border-2 border-dashed border-[#64D2FF] shadow-[inset_0_0_32px_rgba(100,210,255,0.35)] animate-pulse">
+					<div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-2xl bg-[#64D2FF]/15 border-2 border-dashed border-[#64D2FF] shadow-[inset_0_0_32px_rgba(100,210,255,0.35)] animate-pulse">
 						<div className="grid size-14 place-items-center rounded-2xl bg-[#64D2FF]/20 shadow-lg border border-[#64D2FF]/40">
 							<DownloadIcon size={32} className="text-[#64D2FF] animate-bounce" />
 						</div>
@@ -321,7 +321,7 @@ function GridCard({ item }: { item: ShelfItem }) {
 							requestAskFocus();
 							island.expand("ask");
 						}}
-						className="pointer-events-auto opacity-0 group-hover:opacity-100 size-5 text-white/80 hover:text-white bg-black/60 hover:bg-black/85 backdrop-blur-sm shadow-xs transition-opacity"
+						className="pointer-events-auto opacity-0 group-hover:opacity-100 size-5 text-white/80 hover:text-white bg-black/70 hover:bg-black/90 shadow-xs transition-opacity"
 					>
 						<MessageCircleIcon size={10} />
 					</ActionButton>
@@ -331,14 +331,14 @@ function GridCard({ item }: { item: ShelfItem }) {
 				<ActionButton
 					title={t("shelf.remove")}
 					onClick={remove}
-					className="pointer-events-auto opacity-0 group-hover:opacity-100 size-5 text-red-400 hover:text-red-300 bg-black/60 hover:bg-black/85 backdrop-blur-sm shadow-xs transition-opacity"
+					className="pointer-events-auto opacity-0 group-hover:opacity-100 size-5 text-red-400 hover:text-red-300 bg-black/70 hover:bg-black/90 shadow-xs transition-opacity"
 				>
 					<XIcon size={11} />
 				</ActionButton>
 			</div>
 
 			{/* Bottom action dock overlay */}
-			<div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-center gap-1 p-1 rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-xl opacity-0 group-hover:opacity-100 transition-all pointer-events-none group-hover:pointer-events-auto z-10">
+			<div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-center gap-1 p-1 rounded-xl bg-black/88 border border-white/15 shadow-xl opacity-0 group-hover:opacity-100 transition-all pointer-events-none group-hover:pointer-events-auto z-10">
 				{copied ? (
 					<div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-[#64D2FF] py-0.5">
 						<CheckIcon size={11} />

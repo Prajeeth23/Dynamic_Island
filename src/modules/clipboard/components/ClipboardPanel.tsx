@@ -218,7 +218,7 @@ export function ClipboardPanel({ state, hero }: { state: ClipboardState | undefi
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 							placeholder={t("clipboard.searchPlaceholder")}
-							className="h-7.5 w-full rounded-xl bg-white/[0.05] dark:bg-white/[0.04] border border-hairline/80 backdrop-blur-md pl-7.5 pr-6 text-[11.5px] text-text placeholder:text-text-faint focus:border-cyan-400/50 focus:outline-hidden transition-colors"
+							className="h-7.5 w-full rounded-xl bg-white/[0.05] dark:bg-white/[0.04] border border-hairline/80 pl-7.5 pr-6 text-[11.5px] text-text placeholder:text-text-faint focus:border-cyan-400/50 focus:outline-hidden transition-colors"
 						/>
 						{search && (
 							<button
@@ -390,7 +390,7 @@ function Visual({ item, size, isMasked }: { item: ClipItem; size: number; isMask
 
 				{/* Floating Magnified Image Popover on Hover */}
 				{hovered && (
-					<div className="absolute left-10 -top-12 z-50 rounded-2xl bg-black/90 backdrop-blur-2xl border border-white/20 p-1.5 shadow-2xl pointer-events-none">
+					<div className="absolute left-10 -top-12 z-50 rounded-2xl bg-black/92 border border-white/20 p-1.5 shadow-2xl pointer-events-none">
 						<img className="max-h-48 max-w-64 rounded-xl object-contain" src={item.thumb} alt="" draggable={false} />
 					</div>
 				)}
@@ -566,7 +566,7 @@ function Hero({ item }: { item: ClipItem }) {
 
 	return (
 		<div
-			className="flex h-29 flex-none cursor-grab gap-3.5 rounded-[16px] bg-card/80 dark:bg-white/[0.04] backdrop-blur-xl border border-hairline/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),0_4px_16px_rgba(0,0,0,0.15)] p-2"
+			className="flex h-29 flex-none cursor-grab gap-3.5 rounded-[16px] bg-card/85 dark:bg-white/[0.04] border border-hairline/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),0_4px_16px_rgba(0,0,0,0.15)] p-2"
 			data-no-drag
 			{...drag}
 		>
