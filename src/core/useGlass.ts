@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { command, isTauri } from "./bridge";
 import type { GlassLevel } from "./settings";
@@ -120,8 +121,11 @@ export function useGlass(level: GlassLevel) {
 		};
 
 		let bodyObserver: MutationObserver | undefined;
+		let cancelled = false;
+		let unlistenHover: (() => void) | undefined;
 		const wake = () => {
 			still = 0;
+			frame = 0;
 		};
 
 		if (enabled) {
@@ -129,11 +133,18 @@ export function useGlass(level: GlassLevel) {
 			bodyObserver.observe(document.body, { childList: true, subtree: true });
 			window.addEventListener("pointermove", wake, true);
 			window.addEventListener("pointerdown", wake, true);
+			window.addEventListener("touchstart", wake, { capture: true, passive: true });
 			window.addEventListener("resize", wake);
+			listen("island://hover", wake)
+				.then((fn) => {
+					if (cancelled) fn();
+					else unlistenHover = fn;
+				})
+				.catch(() => {});
 
 			const tick = () => {
 				raf = requestAnimationFrame(tick);
-				// At rest, back off to ~8 Hz; animations and pointer interactions wake immediately.
+				// At rest, back off to ~8 Hz; animations and touch/pointer interactions wake immediately.
 				if (still > IDLE_AFTER && frame++ % 8 !== 0) return;
 				const shapes: GlassShape[] = [];
 				for (const el of document.querySelectorAll<HTMLElement>("[data-glass]")) {
@@ -146,10 +157,13 @@ export function useGlass(level: GlassLevel) {
 			raf = requestAnimationFrame(tick);
 		}
 		return () => {
+			cancelled = true;
 			observer.disconnect();
+			unlistenHover?.();
 			bodyObserver?.disconnect();
 			window.removeEventListener("pointermove", wake, true);
 			window.removeEventListener("pointerdown", wake, true);
+			window.removeEventListener("touchstart", wake, true);
 			window.removeEventListener("resize", wake);
 			cancelAnimationFrame(raf);
 			if (root.dataset.glassTheme !== "true") {

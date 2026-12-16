@@ -196,11 +196,24 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut button_down = false;
         let mut pressed_inside = false;
         let mut file_drag = false;
+        let mut cached_hwnd: Option<isize> = None;
+        let mut cached_scale: f64 = 1.0;
         loop {
             std::thread::sleep(Duration::from_millis(10));
             let Some(win) = app.get_webview_window(ISLAND_LABEL) else {
+                cached_hwnd = None;
                 continue;
             };
+            if cached_hwnd.is_none() {
+                cached_hwnd = window_hwnd(&win);
+                if let Ok(scale) = win.scale_factor() {
+                    cached_scale = scale;
+                }
+            } else if tick.is_multiple_of(50)
+                && let Ok(scale) = win.scale_factor()
+            {
+                cached_scale = scale;
+            }
 
             // Fullscreen check is cheaper to run a few times per second.
             let mut fullscreen_left = false;
@@ -229,11 +242,24 @@ pub fn spawn_hit_test(app: AppHandle) {
             let interaction_changed = island_interactive != was_interactive;
             was_interactive = island_interactive;
             if island_interactive {
-                ensure_topmost(&win, fg_changed || fullscreen_left || interaction_changed);
+                ensure_topmost(
+                    &win,
+                    cached_hwnd,
+                    fg_changed || fullscreen_left || interaction_changed,
+                );
             }
 
             let dragging = app.state::<DragState>().0.load(Ordering::Relaxed);
-            let over_island = cursor_inside(&app, &win, 0.0);
+            let origin = cached_hwnd
+                .and_then(window_origin_from_hwnd)
+                .or_else(|| win.outer_position().ok().map(|p| (p.x as f64, p.y as f64)));
+            let cursor = cursor_pos();
+            let over_island = match (cursor, origin) {
+                (Some((cx, cy)), Some((ox, oy))) => {
+                    cursor_inside(&app, cx, cy, ox, oy, cached_scale, 0.0)
+                }
+                _ => false,
+            };
             let inside = island_interactive && (dragging || over_island);
 
             // A drag that started in another app (files from Explorer…). The
@@ -252,7 +278,12 @@ pub fn spawn_hit_test(app: AppHandle) {
             let drop_zone = island_interactive
                 && down
                 && !pressed_inside
-                && cursor_inside(&app, &win, DROP_MARGIN);
+                && match (cursor, origin) {
+                    (Some((cx, cy)), Some((ox, oy))) => {
+                        cursor_inside(&app, cx, cy, ox, oy, cached_scale, DROP_MARGIN)
+                    }
+                    _ => false,
+                };
             let dragging_in = down && !pressed_inside && (file_drag || drop_zone);
             if dragging_in != file_drag {
                 file_drag = dragging_in;
@@ -286,23 +317,61 @@ fn left_button_down() -> bool {
     false
 }
 
-/// Cursor over one of the frontend's rects, grown by `margin` CSS px.
-fn cursor_inside(app: &AppHandle, win: &WebviewWindow, margin: f64) -> bool {
-    let Some((cx, cy)) = cursor_pos() else {
-        return false;
-    };
-    let (Ok(origin), Ok(scale)) = (win.outer_position(), win.scale_factor()) else {
-        return false;
-    };
-    let rects = app.state::<HitState>();
-    let rects = rects.0.lock().unwrap_or_else(|e| e.into_inner());
+fn point_in_rects(
+    cx: f64,
+    cy: f64,
+    origin_x: f64,
+    origin_y: f64,
+    scale: f64,
+    margin: f64,
+    rects: &[HitRect],
+) -> bool {
     rects.iter().any(|r| {
-        let left = origin.x as f64 + (r.x - margin) * scale;
-        let top = origin.y as f64 + (r.y - margin).max(0.0) * scale;
-        let right = origin.x as f64 + (r.x + r.width + margin) * scale;
-        let bottom = origin.y as f64 + (r.y + r.height + margin) * scale;
+        let left = origin_x + (r.x - margin) * scale;
+        let top = origin_y + (r.y - margin).max(0.0) * scale;
+        let right = origin_x + (r.x + r.width + margin) * scale;
+        let bottom = origin_y + (r.y + r.height + margin) * scale;
         cx >= left && cx <= right && cy >= top && cy <= bottom
     })
+}
+
+/// Cursor over one of the frontend's rects, grown by `margin` CSS px.
+fn cursor_inside(
+    app: &AppHandle,
+    cx: f64,
+    cy: f64,
+    origin_x: f64,
+    origin_y: f64,
+    scale: f64,
+    margin: f64,
+) -> bool {
+    let rects = app.state::<HitState>();
+    let rects = rects.0.lock().unwrap_or_else(|e| e.into_inner());
+    point_in_rects(cx, cy, origin_x, origin_y, scale, margin, &rects)
+}
+
+#[cfg(windows)]
+fn window_hwnd(win: &WebviewWindow) -> Option<isize> {
+    win.hwnd().ok().map(|h| h.0 as isize)
+}
+
+#[cfg(not(windows))]
+fn window_hwnd(_: &WebviewWindow) -> Option<isize> {
+    None
+}
+
+#[cfg(windows)]
+fn window_origin_from_hwnd(hwnd: isize) -> Option<(f64, f64)> {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(HWND(hwnd as *mut _), &mut rect).ok()? };
+    Some((rect.left as f64, rect.top as f64))
+}
+
+#[cfg(not(windows))]
+fn window_origin_from_hwnd(_: isize) -> Option<(f64, f64)> {
+    None
 }
 
 #[cfg(windows)]
@@ -337,17 +406,17 @@ fn foreground_window() -> isize {
 /// goes missing, and on `force` (foreground change) so another topmost window
 /// that just got activated doesn't stay above it.
 #[cfg(windows)]
-fn ensure_topmost(win: &WebviewWindow, force: bool) {
+fn ensure_topmost(win: &WebviewWindow, cached_hwnd: Option<isize>, force: bool) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
         GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
         SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos, WS_EX_TOPMOST,
     };
 
-    let Ok(hwnd) = win.hwnd() else {
+    let Some(raw) = cached_hwnd.or_else(|| window_hwnd(win)) else {
         return;
     };
-    let hwnd = HWND(hwnd.0);
+    let hwnd = HWND(raw as *mut _);
     unsafe {
         let topmost = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize != 0;
         if topmost && !force {
@@ -367,7 +436,7 @@ fn ensure_topmost(win: &WebviewWindow, force: bool) {
 }
 
 #[cfg(not(windows))]
-fn ensure_topmost(_: &WebviewWindow, _: bool) {}
+fn ensure_topmost(_: &WebviewWindow, _: Option<isize>, _: bool) {}
 
 /// The island is an overlay, not an app window: it must never look or act
 /// like one.
@@ -554,4 +623,61 @@ fn fullscreen_app_active(island: &WebviewWindow) -> bool {
 #[cfg(not(windows))]
 fn fullscreen_app_active(_: &WebviewWindow) -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HitRect, point_in_rects};
+
+    #[test]
+    fn point_in_rects_matches_scaled_hit_area() {
+        let rects = [HitRect {
+            x: 100.0,
+            y: 0.0,
+            width: 150.0,
+            height: 24.0,
+        }];
+        assert!(point_in_rects(175.0, 12.0, 0.0, 0.0, 1.0, 0.0, &rects));
+        assert!(point_in_rects(260.0, 18.0, 0.0, 0.0, 1.5, 0.0, &rects));
+        assert!(!point_in_rects(260.0, 40.0, 0.0, 0.0, 1.5, 0.0, &rects));
+    }
+
+    #[test]
+    fn point_in_rects_supports_negative_multimonitor_origins() {
+        let rects = [HitRect {
+            x: 200.0,
+            y: 4.0,
+            width: 120.0,
+            height: 30.0,
+        }];
+        assert!(point_in_rects(-1650.0, 20.0, -1920.0, 0.0, 1.0, 0.0, &rects));
+        assert!(!point_in_rects(-1500.0, 20.0, -1920.0, 0.0, 1.0, 0.0, &rects));
+    }
+
+    #[test]
+    fn point_in_rects_applies_drop_margin_and_clamps_top() {
+        let rects = [HitRect {
+            x: 100.0,
+            y: 10.0,
+            width: 100.0,
+            height: 20.0,
+        }];
+        // Margin 48 clamps top at origin_y (not negative) and expands right/bottom/left.
+        assert!(point_in_rects(60.0, 0.0, 0.0, 0.0, 1.0, 48.0, &rects));
+        assert!(!point_in_rects(60.0, -5.0, 0.0, 0.0, 1.0, 48.0, &rects));
+        assert!(point_in_rects(240.0, 75.0, 0.0, 0.0, 1.0, 48.0, &rects));
+    }
+
+    #[test]
+    fn point_in_rects_rejects_outside_and_empty() {
+        assert!(!point_in_rects(10.0, 10.0, 0.0, 0.0, 1.0, 0.0, &[]));
+        let rects = [HitRect {
+            x: 100.0,
+            y: 0.0,
+            width: 150.0,
+            height: 24.0,
+        }];
+        assert!(!point_in_rects(99.0, 12.0, 0.0, 0.0, 1.0, 0.0, &rects));
+        assert!(!point_in_rects(251.0, 12.0, 0.0, 0.0, 1.0, 0.0, &rects));
+    }
 }
