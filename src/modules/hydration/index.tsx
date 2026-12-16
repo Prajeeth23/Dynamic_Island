@@ -120,7 +120,10 @@ export const hydrationModule: IslandModule = {
 						width: 265,
 					}
 				: undefined,
-			ambient: showBubble && timer.deadline ? <HydrationBubble deadline={timer.deadline} due={timer.due} /> : undefined,
+			ambient:
+				showBubble && timer.deadline ? (
+					<HydrationBubble deadline={timer.deadline} intervalMs={interval * MINUTE} due={timer.due} />
+				) : undefined,
 			expanded: (
 				<HydrationPanel
 					deadline={timer.deadline}
@@ -134,7 +137,7 @@ export const hydrationModule: IslandModule = {
 					onPause={timer.pause}
 				/>
 			),
-			expandedSize: { width: 560, height: 128 },
+			expandedSize: { width: 560, height: 140 },
 			// This changes exactly once per reminder and lets the shared controller
 			// expand the module without changing any other island interaction.
 			activityKey: timer.due ? `due:${timer.deadline}` : undefined,
