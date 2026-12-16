@@ -107,23 +107,20 @@ export const hydrationModule: IslandModule = {
 			active: timer.due,
 			priority: 65,
 			accent: "#45c4e6",
-			icon: <DropletIcon size={15} color="#45c4e6" />,
+			icon: <DropletIcon size={14} />,
 			compact: timer.due
 				? {
 						left: (
 							<span className="flex items-center gap-2 text-[13px] font-[650]">
-								<DropletIcon size={15} color="#45c4e6" />
+								<DropletIcon size={14} />
 								{t("hydration.titleDue")}
 							</span>
 						),
-						right: <span className="text-[12px] font-bold text-[#82ddf3]">{t("hydration.reminder")}</span>,
+						right: <span className="text-[12px] font-medium text-text-dim">{t("hydration.reminder")}</span>,
 						width: 265,
 					}
 				: undefined,
-			ambient:
-				showBubble && timer.deadline ? (
-					<HydrationBubble deadline={timer.deadline} intervalMs={interval * MINUTE} due={timer.due} />
-				) : undefined,
+			ambient: showBubble && timer.deadline ? <HydrationBubble deadline={timer.deadline} due={timer.due} /> : undefined,
 			expanded: (
 				<HydrationPanel
 					deadline={timer.deadline}
@@ -137,7 +134,7 @@ export const hydrationModule: IslandModule = {
 					onPause={timer.pause}
 				/>
 			),
-			expandedSize: { width: 560, height: 140 },
+			expandedSize: { width: 560, height: 112 },
 			// This changes exactly once per reminder and lets the shared controller
 			// expand the module without changing any other island interaction.
 			activityKey: timer.due ? `due:${timer.deadline}` : undefined,
