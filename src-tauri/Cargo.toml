@@ -1,6 +1,6 @@
 [package]
 name = "dynamic-island"
-version = "0.5.3"
+version = "0.5.4"
 description = "Notch Us - Island for Windows"
 authors = ["Sam Joel"]
 repository = "https://github.com/samjoel147/notch-us"
